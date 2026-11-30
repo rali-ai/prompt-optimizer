@@ -9,6 +9,10 @@ declare module '*.vue' {
 
 // Vite 已经通过 /// <reference types="vite/client" /> 提供了内置的环境变量类型
 
+// Build-time counts injected from root library/*.json by packages/ui/vite.config.ts
+declare const __GOPRMPT_PROMPT_COUNT__: number | undefined
+declare const __GOPRMPT_LESSON_COUNT__: number | undefined
+
 // E2E: 注入到 window 的测试辅助变量
 interface Window {
   __TEST_DB_NAME__?: string

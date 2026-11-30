@@ -85,11 +85,11 @@
                 <AnnouncementBar mode="bell" />
                 <a class="gp-top-pill" href="https://goprmpt.com/library/" target="_blank" rel="noopener noreferrer">
                   <NIcon :size="14"><BookOpen :stroke-width="1.75" /></NIcon>
-                  <span>{{ isEn ? '151 Prompts' : '151 条词库' }}</span>
+                  <span>{{ isEn ? `${promptCount} Prompts` : `${promptCount} 条词库` }}</span>
                 </a>
                 <a class="gp-top-pill" href="https://goprmpt.com/learn/" target="_blank" rel="noopener noreferrer">
                   <NIcon :size="14"><GraduationCap :stroke-width="1.75" /></NIcon>
-                  <span>{{ isEn ? '26 Lessons' : '26 节教程' }}</span>
+                  <span>{{ isEn ? `${lessonCount} Lessons` : `${lessonCount} 节教程` }}</span>
                 </a>
               </div>
             </div>
@@ -144,6 +144,8 @@ useResizeObserver(layoutRoot, (entries) => {
 const { t } = useI18n()
 const locale = computed(() => i18n.global.locale.value)
 const isEn = computed(() => String(locale.value).startsWith('en'))
+const promptCount = typeof __GOPRMPT_PROMPT_COUNT__ === 'number' ? __GOPRMPT_PROMPT_COUNT__ : 163
+const lessonCount = typeof __GOPRMPT_LESSON_COUNT__ === 'number' ? __GOPRMPT_LESSON_COUNT__ : 27
 
 const SIDEBAR_KEY = 'goprmpt-sidebar-collapsed'
 const sidebarCollapsed = ref(false)
