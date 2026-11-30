@@ -25,6 +25,12 @@ import {
   parseLearnUrlState,
   buildLearnUrlSearch
 } from './learn-state.js'
+import {
+  AGENT_EXPORT_FORMATS,
+  formatAgentExport,
+  supportsAgentExport,
+  yamlQuote
+} from './agent-export.js'
 
 const sampleCategories = [
   { id: 'writing', name: '写作创作', description: '文章与故事。', kind: 'text', en: { name: 'Writing', description: 'Articles and stories.' } },
@@ -159,4 +165,92 @@ test('learn URL state parses track, id, and legacy hash links', () => {
   assert.equal(buildLearnUrlSearch({ track: 'course', id: '' }), '')
   assert.equal(buildLearnUrlSearch({ track: 'pattern', id: '' }), '?track=pattern')
   assert.equal(buildLearnUrlSearch({ track: 'pattern', id: 'pattern-do-and-dont' }), '?track=pattern&id=pattern-do-and-dont')
+})
+
+test('agent config export supports only basic-system prompts and formats all 4 targets', () => {
+  const systemPrompt = {
+    id: 'reality-checker',
+    category: 'system',
+    tags: ['评审', '核查'],
+    target: 'basic-system',
+    locales: {
+      zh: {
+        title: '现实核查官',
+        summary: '规则：先查“证据”与\\路径\n再下结论。',
+        prompt: '你是负责核查 {{项目}} 的评审官。',
+        variables: [{ name: '项目', description: '待评审对象', defaultValue: '发布清单' }]
+      },
+      en: {
+        title: 'Reality Checker',
+        summary: 'Rule: verify "facts" & C:\\logs\r\nbefore sign-off.',
+        prompt: 'You audit {{project}} before release.',
+        variables: [{ name: 'project', description: 'Target', defaultValue: 'release' }]
+      }
+    },
+    importCodes: { zh: 'reality-checker', en: 'reality-checker-en' }
+  }
+
+  assert.equal(supportsAgentExport(systemPrompt), true)
+  assert.equal(supportsAgentExport(samplePrompts[0]), false)
+  assert.equal(supportsAgentExport(samplePrompts[1]), false)
+  assert.equal(supportsAgentExport(null), false)
+
+  assert.deepEqual(
+    AGENT_EXPORT_FORMATS.map((format) => format.id),
+    ['claude-code', 'cursor', 'skill-md', 'soul-md']
+  )
+  for (const format of AGENT_EXPORT_FORMATS) {
+    assert.ok(format.labels['zh-CN'])
+    assert.ok(format.labels.en)
+  }
+
+  assert.equal(
+    yamlQuote('a: "b" \\ c\nd\r\ne'),
+    '"a: \\"b\\" \\\\ c d e"'
+  )
+
+  const claude = formatAgentExport(systemPrompt, 'claude-code', { language: 'zh' })
+  assert.equal(claude.formatId, 'claude-code')
+  assert.equal(claude.filename, 'reality-checker.md')
+  assert.equal(claude.pathHint, '.claude/agents/reality-checker.md')
+  assert.equal(
+    claude.content,
+    '---\nname: reality-checker\ndescription: "规则：先查“证据”与\\\\路径 再下结论。"\n---\n\n# 现实核查官\n\n你是负责核查 {{项目}} 的评审官。\n'
+  )
+
+  const cursor = formatAgentExport(systemPrompt, 'cursor', {
+    language: 'en',
+    promptText: 'You audit GoPrmpt before release.'
+  })
+  assert.equal(cursor.filename, 'reality-checker.mdc')
+  assert.equal(cursor.pathHint, '.cursor/rules/reality-checker.mdc')
+  assert.equal(
+    cursor.content,
+    '---\ndescription: "Rule: verify \\"facts\\" & C:\\\\logs before sign-off."\nalwaysApply: false\n---\n\n# Reality Checker\n\nYou audit GoPrmpt before release.\n'
+  )
+
+  const skill = formatAgentExport(systemPrompt, 'skill-md', { language: 'en' })
+  assert.equal(skill.filename, 'reality-checker-SKILL.md')
+  assert.equal(skill.pathHint, 'skills/reality-checker/SKILL.md')
+  assert.equal(
+    skill.content,
+    '---\nname: reality-checker\ndescription: "Rule: verify \\"facts\\" & C:\\\\logs before sign-off."\n---\n\n# Reality Checker\n\nYou audit {{project}} before release.\n'
+  )
+
+  const soul = formatAgentExport(systemPrompt, 'soul-md', {
+    language: 'zh',
+    promptText: '你是负责核查 发布清单 的评审官。'
+  })
+  assert.equal(soul.filename, 'reality-checker-SOUL.md')
+  assert.equal(soul.pathHint, 'SOUL.md')
+  assert.equal(soul.content.startsWith('---'), false)
+  assert.equal(soul.content.includes('# SOUL.md'), false)
+  assert.equal(
+    soul.content,
+    '# 现实核查官\n\n> 规则：先查“证据”与\\路径 再下结论。\n\n你是负责核查 发布清单 的评审官。\n'
+  )
+
+  assert.throws(() => formatAgentExport(samplePrompts[0], 'claude-code'), Error)
+  assert.throws(() => formatAgentExport(samplePrompts[1], 'claude-code'), Error)
+  assert.throws(() => formatAgentExport(systemPrompt, 'unknown-format'), Error)
 })

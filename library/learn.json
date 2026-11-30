@@ -1429,5 +1429,63 @@
       "after": "[Step 1: Write the storyboard, no images yet]\nI am making a 6-slide Instagram carousel called \"Your first camping trip: the only gear you need\", for office workers who have never camped. Write a storyboard in two parts:\n\nPart 1: Shared visual spec\nPalette (3 to 4 specific colors), type style, graphic language, aspect ratio (portrait 4:5).\n\nPart 2: Content and layout for each slide\nFor slides 1 to 6, give: the headline (all six different, 6 words or fewer each), the key points, the main visual elements, and the layout type (cover headline, checklist, comparison, numbers summary, and so on; no two adjacent slides share a layout).\nSuggested slides: cover, tent and sleeping bag, cooking gear, lighting, small things people forget, budget summary.\n\n[Step 2: Draw the cover]\nDraw the cover using the shared visual spec and the slide 1 content. The only text is the headline \"Beginner Camping Gear List\". No other text.\n\n[Step 3: Draw slides 2 to 6, attaching the cover as a reference image each time]\nThis is slide {{slide_number}} of a set. Follow the storyboard for slide {{slide_number}}.\nKeep: the reference image's palette, type style and graphic language.\nDo not keep: the reference image's composition or layout. Lay out this slide around its own content, do not copy the cover's arrangement, and do not repeat the cover headline.\nThe only text is this slide's headline and labels of no more than 4 short words.",
       "exercise": "Pick a carousel topic you would post (a week of healthy breakfasts, what I learned in my first month at work). Run the three steps: storyboard with the shared visual spec separated from each slide's layout, then the cover, then the other slides with the cover attached. Line up all six, note any slide whose layout is too close to the cover, sharpen the \"do not keep\" line and redraw it."
     }
+  },
+  {
+    "id": "pattern-skeptical-gate",
+    "track": "pattern",
+    "order": 13,
+    "title": "写法 13：先设“默认不通过”，再用证据门禁防敷衍",
+    "summary": "让模型默认给出未通过结论，并要求每条核查项都附可观察证据才能放行，能有效压住礼貌夸奖和走过场式审查。",
+    "sections": [
+      {
+        "heading": "为什么评审提示词总在夸人",
+        "body": "直接让模型“帮我验收这个版本能不能上线”，它往往顺着你的语气给出礼貌肯定：“整体完成度很高，95 分，只有几处小建议。”模型天生倾向附和提问者，也会轻信你贴进去的“已自测零问题”总结。只要没有反向约束，评审就会退化成走过场。"
+      },
+      {
+        "heading": "三道防敷衍机关",
+        "body": "想把模型变成靠谱的把关角色，在系统提示词里写进三件事：\n\n1. **默认结论锁定为不通过**：开篇规定初始裁决就是“未通过（需补证）”，只有每一条核心标准都见到实证，才允许改为“通过”。\n2. **把自评当红旗**：明确写进规则，上游报告里的“零问题”“已充分测试”“98 分”不算证据，反而要重点复核。\n3. **一条标准配一条原始证据**：把核查拆成逐项对照表，要求对应到测试终端输出、报错日志、页面截图或代码 diff，没看到原始凭证就记为“缺证”，不允许用“基本可行”糊弄。"
+      },
+      {
+        "heading": "写清“自动打回”条件",
+        "body": "光写“请严格审查”几乎没用，模型不知道多严格才算严格。把 3 到 4 条硬伤直接写成自动打回条件，例如“核心路径无测试输出”“日志里有未解释报错”“只贴文字总结不附原始凭证”。一旦命中，立刻终止放行并只返回待补凭证清单。"
+      },
+      {
+        "heading": "什么时候别用这套写法",
+        "body": "这套写法适合放在交接门禁上：上线验收、代码合入、需求文档审查、数据口径复核和合同初筛。如果在头脑风暴、探索方向或起草初稿阶段套用“默认不通过”，只会过早掐死想法。先发散，到了交付前再上证据门禁。"
+      }
+    ],
+    "before": "你是一名资深 QA，请帮我验收下面这个新版本能不能上线，给出评分和改进建议。",
+    "after": "你担任本次发版的交付现实核查官。默认裁决始终是「未通过（需补证）」，只有在每一条验收项都拿到一手凭证后才改为「通过」。\n\n核查纪律：\n1. 将上游报告里的“零问题”“已全部自测”“98 分”视作高危红旗，绝不当作证据。\n2. 逐条核对验收标准与提交的原始凭证（测试命令输出、接口日志、页面截图、变更 diff）。\n3. 触发以下任一条立即自动打回：核心路径无运行记录、改动点未覆盖测试、存在未解释报错、凭证与总结矛盾。\n\n输出：\n- 最终裁决：未通过（需补证）/ 通过。\n- 阻断清单：写明自动打回原因与缺失证据。\n- 逐项核验表：验收项 | 原始凭证 | 状态（已证实/缺证/冲突） | 补证动作。\n如果只给了文字总结而没有原始凭证，不要打分，直接拒绝放行并列出待补材料。",
+    "exercise": "从你的日常工作里挑一个容易走过场的评审环节（代码合入、需求验收、数据周报审核或外包交付检查）。把你现在用的提示词改写成“默认不通过 + 三类必检原始证据 + 三条自动打回条件”，再拿一份曾经漏掉问题的旧材料测试，看看模型这次能不能拦住它。",
+    "source": {
+      "name": "agency-agents (testing-reality-checker)",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/main/testing/testing-reality-checker.md",
+      "license": "MIT"
+    },
+    "en": {
+      "title": "Pattern 13: Default to needs-work with an evidence gate",
+      "summary": "Setting the default verdict to needs-work and requiring observable evidence for every item stops models from rubber-stamping weak deliverables.",
+      "sections": [
+        {
+          "heading": "Why review prompts keep praising weak work",
+          "body": "Ask a model to \"check if this release is ready to ship\" and it usually replies with polite encouragement: \"Looks solid, 95/100, just a few minor polish tips.\" Models lean toward agreeing with the requester and tend to take pasted self-reports like \"all tested, zero issues\" at face value. Without an explicit counter-bias, review turns into theater."
+        },
+        {
+          "heading": "Three guardrails against rubber-stamping",
+          "body": "Turn a polite reviewer into a real gatekeeper with three rules in the system prompt:\n\n1. **Lock the default verdict to needs-work**: state upfront that every review starts at NEEDS WORK and flips to PASS only after every required criterion is backed by direct proof.\n2. **Treat self-praise as a red flag**: instruct the model that claims like \"zero bugs\", \"production ready\", or \"98/100\" are never evidence and trigger stricter scrutiny.\n3. **Pair each criterion with raw artifacts**: require a line-by-line evidence table tied to test runner output, logs, screenshots, or code diffs. Missing proof becomes Missing, never \"probably fine\"."
+        },
+        {
+          "heading": "Spell out automatic-reject triggers",
+          "body": "Telling a model to \"be strict\" rarely changes its output because strictness is vague. Write 3 to 4 concrete automatic-reject triggers instead, such as \"no test output for a core path\", \"unexplained error in logs\", or \"summary pasted without raw artifacts\". When any trigger fires, stop approval immediately and return only the missing-evidence list."
+        },
+        {
+          "heading": "When not to use this pattern",
+          "body": "Use skeptical gating at handoff checkpoints: release sign-off, code merge, PRD approval, metric verification, and contract screening. Do not use it during early brainstorming or first drafts, where a default-reject posture kills ideas before they take shape."
+        }
+      ],
+      "before": "You are a senior QA engineer. Review this release candidate, give it a score out of 100, and tell me if it is ready to ship.",
+      "after": "You act as the delivery reality checker for this release. Your default verdict is always NEEDS WORK. Flip to PASS only when every acceptance criterion is backed by direct, observable evidence.\n\nReview rules:\n1. Treat upstream claims like \"zero issues\", \"fully tested\", or \"98/100\" as red flags, never as proof.\n2. Verify each criterion against raw submitted artifacts (test runner output, API logs, screenshots, code diff).\n3. Reject automatically if any core path lacks run proof, changed code lacks test coverage, logs show unexplained errors, or artifacts contradict the summary.\n\nOutput:\n- Verdict: NEEDS WORK or PASS.\n- Blockers: each automatic-reject trigger and the missing or conflicting snippet.\n- Evidence table: Criterion | Raw artifact | Status (Verified / Missing / Conflict) | Next step.\nIf only a narrative summary is pasted with no raw artifacts, do not assign a score; refuse approval and list the missing artifacts.",
+      "exercise": "Pick one review checkpoint in your workflow that tends to get rubber-stamped (PR merge, PRD sign-off, metric readout, or vendor handoff). Rewrite your prompt with a default-reject verdict, three required raw artifacts, and three automatic-reject triggers, then test it on a past flawed submission to verify it blocks."
+    }
   }
 ]

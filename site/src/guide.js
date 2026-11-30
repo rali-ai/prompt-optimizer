@@ -1,5 +1,7 @@
 import './styles.css'
 import './pages.css'
+import { prompts } from 'virtual:library/prompts'
+import { lessons } from 'virtual:library/lessons'
 import userManualRaw from './guide-docs/user-manual.md?raw'
 import trainingManualRaw from './guide-docs/training-manual.md?raw'
 import { OPTIMIZER_URL, initSiteChrome, renderSiteFooter, renderSiteHeader, siteBackground } from './shell.js'
@@ -45,14 +47,14 @@ const copyByLocale = {
     metaDescription: '高词（GoPrmpt）完整使用手册与 90 分钟实战培训手册，配真实界面截图与可复制案例，普通用户 5 分钟即可上手。',
     eyebrow: '在线手册 · 配图版',
     heading: '使用与培训手册',
-    lead: '不需要懂技术术语，照着步骤和真实截图就能快速上手高词全屏工作台、151 条提示词库、26 节教程与浏览器右侧栏插件。',
+    lead: `不需要懂技术术语，照着步骤和真实截图就能快速上手高词全屏工作台、${prompts.length} 条提示词库、${lessons.length} 节教程与浏览器右侧栏插件。`,
     docSwitchAria: '切换手册版本',
     tocTitle: '本页目录',
     tocMobileSummary: '展开本页目录',
     printBtn: '打印 / 存为 PDF',
     openWorkbench: '打开全屏工作台',
     downloadExt: '下载浏览器插件',
-    browseLibrary: '浏览 151 条词库',
+    browseLibrary: `浏览 ${prompts.length} 条词库`,
     copy: '复制示例',
     copied: '已复制',
     copyFailed: '复制失败',
@@ -68,14 +70,14 @@ const copyByLocale = {
     metaDescription: 'Illustrated GoPrmpt user manual and 90-minute hands-on training handbook with real screenshots and copyable examples.',
     eyebrow: 'Illustrated Online Guide',
     heading: 'User & Training Guide',
-    lead: 'Step-by-step illustrated walkthroughs for the GoPrmpt workbench, 151-prompt library, 26 lessons, browser side-panel extension, and cloud sync.',
+    lead: `Step-by-step illustrated walkthroughs for the GoPrmpt workbench, ${prompts.length}-prompt library, ${lessons.length} lessons, browser side-panel extension, and cloud sync.`,
     docSwitchAria: 'Switch handbook',
     tocTitle: 'On this page',
     tocMobileSummary: 'Table of contents',
     printBtn: 'Print / Save PDF',
     openWorkbench: 'Open Workbench',
     downloadExt: 'Download Extension',
-    browseLibrary: 'Browse 151 Prompts',
+    browseLibrary: `Browse ${prompts.length} Prompts`,
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Copy failed',

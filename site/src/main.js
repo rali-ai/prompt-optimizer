@@ -121,7 +121,7 @@ function pickPromptsForFilter(filterKey) {
 const translations = {
   'zh-CN': {
     title: '高词 · GoPrmpt',
-    description: '高词（GoPrmpt）：把模糊想法变成稳定好用的 AI 指令。全屏提示词优化工作台、151 条中英双语提示词库与 26 节系统教程。',
+    description: `高词（GoPrmpt）：把模糊想法变成稳定好用的 AI 指令。全屏提示词优化工作台、${prompts.length} 条中英双语提示词库与 ${lessons.length} 节系统教程。`,
     badge: `${prompts.length} 条中英双语提示词 · ${lessons.length} 节系统教程 · 暖玉翡翠工作台`,
     heroTitleBefore: '把模糊的想法，变成',
     heroTitleHighlight: '稳定好用的 AI 指令',
@@ -265,7 +265,7 @@ const translations = {
   en: {
     title: 'GoPrmpt · 高词',
     description:
-      'GoPrmpt: Turn rough ideas into reliable AI prompts. Full-screen prompt workbench, 151 bilingual prompts, and 26 hands-on lessons.',
+      `GoPrmpt: Turn rough ideas into reliable AI prompts. Full-screen prompt workbench, ${prompts.length} bilingual prompts, and ${lessons.length} hands-on lessons.`,
     badge: `${prompts.length} Bilingual Prompts · ${lessons.length} Structured Lessons · Precision Workbench`,
     heroTitleBefore: 'Turn rough ideas into ',
     heroTitleHighlight: 'reliable AI prompts',
@@ -596,7 +596,7 @@ function renderApp(locale, { preserveFocus = false } = {}) {
           </div>
         </section>
 
-        <!-- 5. 26-Lesson Academy Dual-Track Preview -->
+        <!-- 5. Academy Dual-Track Preview -->
         <section class="section--plain" id="academy">
           <div class="section-head">
             <div>

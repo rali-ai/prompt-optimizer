@@ -24,6 +24,11 @@ import {
   popularTagsFor,
   splitPromptExample
 } from './library-state.js'
+import {
+  AGENT_EXPORT_FORMATS,
+  formatAgentExport,
+  supportsAgentExport
+} from './agent-export.js'
 
 const PLACEHOLDER = /\{\{\s*([^{}\s]+)\s*\}\}/g
 
@@ -73,7 +78,13 @@ const copyByLocale = {
     copyCodeDone: '已复制导入码',
     copyFailed: '复制失败，请手动复制',
     openOptimizer: '在优化器中使用',
-    optimizerNote: '优化器会按导入码加载模板原文，这里填写的临时变量值不会带过去。'
+    optimizerNote: '优化器会按导入码加载模板原文，这里填写的临时变量值不会带过去。',
+    agentExportTitle: '导出为 Agent 配置文件',
+    agentExportFormatAria: '选择 Agent 配置文件格式',
+    copyAgent: '复制配置',
+    copyAgentDone: '已复制配置',
+    downloadAgent: '下载文件',
+    downloadAgentDone: '已开始下载'
   },
   en: {
     metaTitle: 'Prompt Library · GoPrmpt',
@@ -120,7 +131,13 @@ const copyByLocale = {
     copyCodeDone: 'Import code copied',
     copyFailed: 'Copy failed',
     openOptimizer: 'Use in Optimizer',
-    optimizerNote: 'The optimizer loads the original template via import code; temporary edits made here are not transferred.'
+    optimizerNote: 'The optimizer loads the original template via import code; temporary edits made here are not transferred.',
+    agentExportTitle: 'Export as Agent config',
+    agentExportFormatAria: 'Choose Agent config format',
+    copyAgent: 'Copy config',
+    copyAgentDone: 'Config copied',
+    downloadAgent: 'Download file',
+    downloadAgentDone: 'Downloaded'
   }
 }
 
@@ -142,6 +159,7 @@ let visibleLimit = PAGE_SIZE
 const filledValues = new Map()
 let openEntry = null
 let openedFromList = false
+let selectedExportFormat = AGENT_EXPORT_FORMATS[0].id
 
 const searchIcon = `
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -158,6 +176,8 @@ const closeIcon = `
 
 const currentCopy = () => copyByLocale[locale] ?? copyByLocale['zh-CN']
 const activeLang = () => contentLanguage(locale)
+const currentExportFormat = () =>
+  AGENT_EXPORT_FORMATS.find((format) => format.id === selectedExportFormat) ?? AGENT_EXPORT_FORMATS[0]
 
 function syncUrl({ push = false } = {}) {
   const search = buildLibraryUrlSearch(state)
@@ -504,6 +524,24 @@ function renderDrawer(entry) {
         <pre class="prompt-preview" lang="${docLang}" data-prompt-preview></pre>
       </section>
 
+      ${supportsAgentExport(entry) ? `
+        <section class="drawer__section drawer__agent-export">
+          <div class="drawer__section-head">
+            <h3>${escapeHtml(copy.agentExportTitle)}</h3>
+            <code class="agent-export__hint" data-export-path-hint>${escapeHtml(currentExportFormat().pathHint(entry.id))}</code>
+          </div>
+          <div class="agent-export__controls">
+            <select class="agent-export__select" data-export-format aria-label="${escapeHtml(copy.agentExportFormatAria)}">
+              ${AGENT_EXPORT_FORMATS.map((format) => `
+                <option value="${escapeHtml(format.id)}"${format.id === selectedExportFormat ? ' selected' : ''}>${escapeHtml(format.labels[locale] ?? format.labels['zh-CN'])}</option>
+              `).join('')}
+            </select>
+            <button class="button" type="button" data-copy-agent>${escapeHtml(copy.copyAgent)}</button>
+            <button class="button" type="button" data-download-agent>${escapeHtml(copy.downloadAgent)}</button>
+          </div>
+        </section>
+      ` : ''}
+
       ${exampleParts.body ? `
         <section class="drawer__section">
           <h3>${escapeHtml(copy.exampleTitle)}</h3>
@@ -600,17 +638,46 @@ async function copyText(text, container) {
   }
 }
 
-async function handleCopyButton(button, text, { doneLabel, defaultLabel }) {
-  const copy = currentCopy()
-  const drawer = document.getElementById('prompt-drawer')
-  const copied = await copyText(text, drawer?.open ? drawer : document.body)
-  button.textContent = copied ? doneLabel : copy.copyFailed
-  button.dataset.state = copied ? 'done' : 'failed'
+function flashButtonState(button, { label, state, defaultLabel }) {
+  button.textContent = label
+  button.dataset.state = state
   window.clearTimeout(button.resetTimer)
   button.resetTimer = window.setTimeout(() => {
     button.textContent = defaultLabel
     delete button.dataset.state
   }, 1800)
+}
+
+async function handleCopyButton(button, text, { doneLabel, defaultLabel }) {
+  const copy = currentCopy()
+  const drawer = document.getElementById('prompt-drawer')
+  const copied = await copyText(text, drawer?.open ? drawer : document.body)
+  flashButtonState(button, {
+    label: copied ? doneLabel : copy.copyFailed,
+    state: copied ? 'done' : 'failed',
+    defaultLabel
+  })
+}
+
+function buildAgentExport(entry) {
+  const lang = activeLang()
+  const content = entry.locales[lang]
+  const promptText = renderPromptText(content.prompt, valuesFor(entry))
+  return formatAgentExport(entry, selectedExportFormat, { language: lang, promptText })
+}
+
+function downloadMarkdownFile(filename, text) {
+  const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.style.display = 'none'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  // Delay revoke so browsers finish reading the Blob before the URL disappears.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function applyUrlFromLocation() {
@@ -683,6 +750,30 @@ function bindDrawerListeners() {
       return
     }
 
+    const copyAgentButton = event.target.closest('[data-copy-agent]')
+    if (copyAgentButton && openEntry && supportsAgentExport(openEntry)) {
+      const copy = currentCopy()
+      const exported = buildAgentExport(openEntry)
+      handleCopyButton(copyAgentButton, exported.content, {
+        doneLabel: copy.copyAgentDone,
+        defaultLabel: copy.copyAgent
+      })
+      return
+    }
+
+    const downloadAgentButton = event.target.closest('[data-download-agent]')
+    if (downloadAgentButton && openEntry && supportsAgentExport(openEntry)) {
+      const copy = currentCopy()
+      const exported = buildAgentExport(openEntry)
+      downloadMarkdownFile(exported.filename, exported.content)
+      flashButtonState(downloadAgentButton, {
+        label: copy.downloadAgentDone,
+        state: 'done',
+        defaultLabel: copy.downloadAgent
+      })
+      return
+    }
+
     const drawerTag = event.target.closest('[data-drawer-tag]')
     if (drawerTag) {
       state.tag = drawerTag.dataset.drawerTag
@@ -693,6 +784,14 @@ function bindDrawerListeners() {
       syncDrawerFromState()
       renderResults()
     }
+  })
+
+  drawer.addEventListener('change', (event) => {
+    const select = event.target.closest('[data-export-format]')
+    if (!select || !openEntry) return
+    selectedExportFormat = select.value
+    const hint = drawer.querySelector('[data-export-path-hint]')
+    if (hint) hint.textContent = currentExportFormat().pathHint(openEntry.id)
   })
 
   drawer.addEventListener('input', (event) => {

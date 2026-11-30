@@ -974,6 +974,76 @@ html:has(.drawer[open]) {
   background: var(--hero-chip-bg);
 }
 
+.drawer__agent-export {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.drawer__agent-export .drawer__section-head {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.agent-export__hint {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  word-break: break-all;
+}
+
+.agent-export__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-export__select {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.agent-export__select:hover {
+  border-color: var(--line-strong);
+}
+
+.agent-export__select:focus-visible {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.agent-export__select option {
+  background: var(--drawer-bg);
+  color: var(--text);
+}
+
+.agent-export__controls .button {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 0.86rem;
+}
+
+.agent-export__controls .button[data-state='failed'] {
+  background: var(--surface-strong);
+  color: var(--text-strong);
+  border-color: var(--line-strong);
+}
+
 .drawer__credit a,
 .lesson__credit a {
   color: var(--hero-accent-text);
@@ -1133,6 +1203,14 @@ html:has(.drawer[open]) {
   .drawer__actions .button {
     flex: 1 1 0;
     padding: 0 12px;
+  }
+
+  .agent-export__select {
+    flex: 1 1 100%;
+  }
+
+  .agent-export__controls .button {
+    flex: 1 1 0;
   }
 
   .lesson-pager {

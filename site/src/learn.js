@@ -16,10 +16,17 @@ import {
 } from './locale.js'
 import { TRACK_IDS, buildLearnUrlSearch, parseLearnUrlState } from './learn-state.js'
 
+const lessonById = new Map(libraryLessons.map((lesson) => [lesson.id, lesson]))
+const lessonsByTrack = Object.fromEntries(
+  TRACK_IDS.map((track) => [track, libraryLessons.filter((lesson) => lesson.track === track)])
+)
+const courseCount = lessonsByTrack.course.length
+const patternCount = lessonsByTrack.pattern.length
+
 const copyByLocale = {
   'zh-CN': {
     metaTitle: '教程与写法 · 高词 GoPrmpt',
-    metaDescription: '14 节入门课程与 12 节进阶写法，每课都有改写前后对比和一道练习，支持中英双语切换。',
+    metaDescription: `${courseCount} 节入门课程与 ${patternCount} 节进阶写法，每课都有改写前后对比和一道练习，支持中英双语切换。`,
     heading: '教程与写法',
     lead: '先用入门课程打通基本写法，再用进阶写法解决具体难题。每课都有改写前后对比和一道练习。',
     trackAria: '课程轨道切换',
@@ -30,7 +37,7 @@ const copyByLocale = {
       },
       pattern: {
         label: '进阶写法',
-        lead: '从实战案例提炼出的 12 种常见结构：正反界定、变量槽位、骨架分区、负面清单与多图一致性。'
+        lead: `从实战案例提炼出的 ${patternCount} 种常见结构：正反界定、变量槽位、骨架分区、负面清单与多图一致性。`
       }
     },
     listAria: '课程列表',
@@ -55,7 +62,7 @@ const copyByLocale = {
   },
   en: {
     metaTitle: 'Learn · GoPrmpt',
-    metaDescription: '14 starter lessons and 12 prompt patterns with before/after comparisons and hands-on exercises.',
+    metaDescription: `${courseCount} starter lessons and ${patternCount} prompt patterns with before/after comparisons and hands-on exercises.`,
     heading: 'Learn Prompting',
     lead: 'Start with the fundamentals, then pick up reusable patterns for harder tasks. Every lesson includes a before/after rewrite and an exercise.',
     trackAria: 'Switch learning track',
@@ -66,7 +73,7 @@ const copyByLocale = {
       },
       pattern: {
         label: 'Prompt Patterns',
-        lead: '12 reusable structures distilled from real prompts: positive/negative framing, variable slots, skeletons, negative checklists, and multi-image consistency.'
+        lead: `${patternCount} reusable structures distilled from real prompts: positive/negative framing, variable slots, skeletons, negative checklists, and multi-image consistency.`
       }
     },
     listAria: 'Lesson list',
@@ -90,11 +97,6 @@ const copyByLocale = {
     next: 'Next'
   }
 }
-
-const lessonById = new Map(libraryLessons.map((lesson) => [lesson.id, lesson]))
-const lessonsByTrack = Object.fromEntries(
-  TRACK_IDS.map((track) => [track, libraryLessons.filter((lesson) => lesson.track === track)])
-)
 
 let locale = getInitialLocale()
 const initialState = parseLearnUrlState(window.location.search, window.location.hash, lessonById)
