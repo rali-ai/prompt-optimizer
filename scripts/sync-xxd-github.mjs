@@ -4,7 +4,7 @@
  * Covered by Commercial Use Authorization: XXD-COM-008
  *
  * Usage:
- *   node scripts/sync-xxd-github.mjs --out <dir> [--concurrency 8] [--skip-media] [--limit 5] [--refresh-repos] [--no-cache]
+ *   node scripts/sync-xxd-github.mjs --out <dir> [--concurrency 8] [--skip-media] [--limit 5] [--refresh-repos] [--no-cache] [--no-retry-empty-media]
  *
  * Features:
  *   - Uses GitHub REST API only to list public repos (cached in <out>/repos-cache.json)
@@ -20,10 +20,25 @@ import { pathToFileURL } from 'node:url';
 const OWNER = 'nevertoday';
 const RAW_BASE = `https://raw.githubusercontent.com/${OWNER}`;
 const GITHUB_API_BASE = 'https://api.github.com';
-const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const PREFERRED_IMAGE_BYTES = 800 * 1024;
+const SAFE_MEDIA_FILENAME_RE = /^[a-zA-Z0-9._-]{3,140}\.(webp|png|jpg|jpeg|gif)$/i;
 const DEFAULT_CONCURRENCY = 8;
 const REQUEST_TIMEOUT_MS = 20_000;
+
+const LAYOUT_REPO_NAME = '350-layout-compositions';
+const PANEL_SAMPLE_CANDIDATES = [
+  { sampleId: '01', file: 'sample-01.jpg', ext: 'jpg' },
+  { sampleId: '02', file: 'sample-02.jpg', ext: 'jpg' },
+  { sampleId: '01', file: 'sample-01.webp', ext: 'webp' },
+  { sampleId: '02', file: 'sample-02.webp', ext: 'webp' },
+  { sampleId: '01', file: 'sample-01.png', ext: 'png' },
+  { sampleId: '02', file: 'sample-02.png', ext: 'png' },
+  { sampleId: '05', file: 'sample-05.png', ext: 'png' },
+  { sampleId: '06', file: 'sample-06.png', ext: 'png' },
+  { sampleId: '03', file: 'sample-03.png', ext: 'png' },
+  { sampleId: '04', file: 'sample-04.png', ext: 'png' },
+];
 
 const COLOR_REPO_NAME = 'zhongguo-traditional-colors';
 const COLOR_SKILLS = [
@@ -96,6 +111,7 @@ function parseArgs(argv) {
     limit: null,
     refreshRepos: false,
     noCache: false,
+    retryEmptyMedia: true,
     help: false,
   };
 
@@ -131,6 +147,8 @@ function parseArgs(argv) {
       args.refreshRepos = true;
     } else if (token === '--no-cache') {
       args.noCache = true;
+    } else if (token === '--no-retry-empty-media') {
+      args.retryEmptyMedia = false;
     } else {
       throw new Error(`Unknown option: ${token}`);
     }
@@ -146,9 +164,10 @@ Options:
   --concurrency <N>    Concurrent raw fetches (1..24, default: 8)
   --skip-media         Skip downloading preview images
   --limit <N>          Cap items per group for fast smoke testing
-  --refresh-repos      Re-fetch GitHub repos list instead of reading repos-cache.json
-  --no-cache           Ignore per-item .cache/ checkpoints
-  --help, -h           Show this help
+  --refresh-repos        Re-fetch GitHub repos list instead of reading repos-cache.json
+  --no-cache             Ignore per-item .cache/ checkpoints
+  --no-retry-empty-media Skip re-checking images for cached panels that currently have empty media
+  --help, -h             Show this help
 `);
 }
 
@@ -299,8 +318,88 @@ function extractHeadingAndSummaryFromMarkdown(md, fallbackTitle, fallbackSummary
   return { meta, title, subtitle: subtitle.slice(0, 260), summary: summary.slice(0, 600) };
 }
 
-function isValidImageBuffer(buf, ext) {
-  if (!buf || buf.length < 16 || buf.length > MAX_IMAGE_BYTES) return false;
+export function isSafeMediaFilename(filename) {
+  if (typeof filename !== 'string') return false;
+  if (
+    filename.includes('..') ||
+    filename.includes('/') ||
+    filename.includes('\\') ||
+    filename.includes('\0')
+  ) {
+    return false;
+  }
+  return SAFE_MEDIA_FILENAME_RE.test(filename);
+}
+
+export function aspectRatioFromDimensions(width, height) {
+  const w = Number(width);
+  const h = Number(height);
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return 'portrait';
+  const ratio = w / h;
+  if (ratio > 1.05) return 'landscape';
+  if (ratio < 0.95) return 'portrait';
+  return 'square';
+}
+
+function encodePathSegments(relPath) {
+  return String(relPath || '')
+    .replace(/^\/+/, '')
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+}
+
+export function buildLayoutTaxonomyIndex(taxonomy) {
+  const byCategorySlug = new Map();
+  const byCategoryTitle = new Map();
+  const bySubSlug = new Map();
+  const bySubTitle = new Map();
+
+  const categories = Array.isArray(taxonomy?.categories) ? taxonomy.categories : [];
+  for (const cat of categories) {
+    if (!cat || typeof cat !== 'object') continue;
+    if (cat.slug) byCategorySlug.set(String(cat.slug), cat);
+    if (cat.title) byCategoryTitle.set(String(cat.title), cat);
+    const subs = Array.isArray(cat.subcategories) ? cat.subcategories : [];
+    for (const sub of subs) {
+      if (!sub || typeof sub !== 'object') continue;
+      if (cat.slug && sub.slug) bySubSlug.set(`${cat.slug}:${sub.slug}`, sub);
+      if (sub.title) bySubTitle.set(String(sub.title), sub);
+    }
+  }
+
+  return { byCategorySlug, byCategoryTitle, bySubSlug, bySubTitle };
+}
+
+export function buildLayoutCompositionPrompt(item, taxIndex) {
+  const name = String(item?.name || '').trim() || `构图版式 ${item?.id || ''}`.trim();
+  const category = String(item?.category || '构图与版式').trim();
+  const subcategory = String(item?.subcategory || '').trim();
+  const catInfo = taxIndex.byCategorySlug.get(String(item?.category_slug || ''))
+    || taxIndex.byCategoryTitle.get(category);
+  const subInfo = taxIndex.bySubSlug.get(`${item?.category_slug || ''}:${item?.subcategory_slug || ''}`)
+    || taxIndex.bySubTitle.get(subcategory);
+  const aspect = aspectRatioFromDimensions(item?.width, item?.height);
+  const ratioLabel = aspect === 'landscape'
+    ? '横版画幅'
+    : aspect === 'square'
+      ? '方形画幅'
+      : '竖版画幅（约 3:4）';
+
+  const catDesc = String(catInfo?.description || '').trim();
+  const subDesc = String(subInfo?.description || '').trim();
+  const systemDetail = [catDesc, subDesc ? `细分聚焦：${subDesc}` : ''].filter(Boolean).join(' ');
+
+  return [
+    `请以「${name}」作为核心版式与视觉骨架，围绕【替换为你的具体主体/主题】生成一张结构清晰、可直接落地的视觉作品。`,
+    `构图体系：归属「${category}${subcategory ? ` · ${subcategory}` : ''}」。${systemDetail}`,
+    `空间与层级要求：严格按照「${name}」的几何分区与视觉动线排布核心主体、辅助元素与留白区域；明确区分主视觉焦点、次级信息带与负空间呼吸感，避免元素拥挤或视觉重心失衡。`,
+    `画幅与排版建议：采用${ratioLabel}构图；若画面包含标题或说明文字，使文字块顺应「${name}」的对齐轴线与比例节奏，保持清晰对比度与可读性；光影、色彩与材质服务于整体结构秩序，边缘利落、主次分明。`,
+  ].join('\n');
+}
+
+function hasValidImageMagic(buf, ext) {
+  if (!buf || buf.length < 12) return false;
   if (ext === 'jpg' || ext === 'jpeg') {
     return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
   }
@@ -313,7 +412,35 @@ function isValidImageBuffer(buf, ext) {
       buf.subarray(8, 12).toString('ascii') === 'WEBP'
     );
   }
+  if (ext === 'gif') {
+    const head6 = buf.subarray(0, 6).toString('ascii');
+    return head6 === 'GIF87a' || head6 === 'GIF89a';
+  }
   return false;
+}
+
+function isValidImageBuffer(buf, ext) {
+  if (!buf || buf.length < 16 || buf.length > MAX_IMAGE_BYTES) return false;
+  return hasValidImageMagic(buf, ext);
+}
+
+function isValidExistingImageFile(filePath, ext) {
+  try {
+    if (!fs.existsSync(filePath)) return false;
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size < 16 || stat.size > MAX_IMAGE_BYTES) return false;
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const header = Buffer.alloc(12);
+      const bytesRead = fs.readSync(fd, header, 0, 12, 0);
+      if (bytesRead < 12) return false;
+      return hasValidImageMagic(header, ext);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -418,15 +545,86 @@ async function downloadBestImage(candidates, mediaDir, baseSlug) {
 }
 
 async function downloadSingleImage(url, ext, mediaDir, baseSlug) {
+  const filename = `${baseSlug}.${ext}`;
+  if (!isSafeMediaFilename(filename)) {
+    throw new Error(`Unsafe media filename refused: ${filename}`);
+  }
   const res = await fetchWithBackoff(url, {
     headers: { 'User-Agent': 'GoPrmpt-XXD-Sync/1.0' },
   }, 2);
   if (!res.ok) return null;
   const buf = Buffer.from(await res.arrayBuffer());
   if (!isValidImageBuffer(buf, ext)) return null;
-  const filename = `${baseSlug}.${ext}`;
   writeFileAtomic(path.join(mediaDir, filename), buf);
   return filename;
+}
+
+function findExistingMediaByBase(mediaDir, baseSlug) {
+  for (const ext of ['jpg', 'webp', 'png']) {
+    const filename = `${baseSlug}.${ext}`;
+    if (isSafeMediaFilename(filename) && isValidExistingImageFile(path.join(mediaDir, filename), ext)) {
+      return filename;
+    }
+  }
+  return null;
+}
+
+export async function downloadPanelImages(rawRepo, mediaDir, paddedNum) {
+  const existing01 = findExistingMediaByBase(mediaDir, `panel-${paddedNum}-01`);
+  const existing02 = findExistingMediaByBase(mediaDir, `panel-${paddedNum}-02`);
+  if (existing01 && existing02) {
+    return [
+      { filename: existing01, label: '效果示例 1' },
+      { filename: existing02, label: '效果示例 2' },
+    ];
+  }
+
+  const media = [];
+  const usedSampleIds = new Set();
+
+  for (const candidate of PANEL_SAMPLE_CANDIDATES) {
+    if (media.length >= 2) break;
+    if (usedSampleIds.has(candidate.sampleId)) continue;
+
+    const url = `${rawRepo}/assets/examples/${candidate.file}`;
+    const slotNum = media.length + 1;
+    const slotIdx = String(slotNum).padStart(2, '0');
+    const baseSlug = `panel-${paddedNum}-${slotIdx}`;
+    const targetName = `${baseSlug}.${candidate.ext}`;
+    if (!isSafeMediaFilename(targetName)) continue;
+
+    try {
+      const head = await fetchWithBackoff(url, {
+        method: 'HEAD',
+        headers: { 'User-Agent': 'GoPrmpt-XXD-Sync/1.0' },
+      }, 1);
+      if (!head.ok) continue;
+
+      const contentLength = Number(head.headers.get('content-length') || 0);
+      if (contentLength > MAX_IMAGE_BYTES) continue;
+
+      const targetPath = path.join(mediaDir, targetName);
+      if (
+        contentLength > 0 &&
+        isValidExistingImageFile(targetPath, candidate.ext) &&
+        fs.statSync(targetPath).size === contentLength
+      ) {
+        usedSampleIds.add(candidate.sampleId);
+        media.push({ filename: targetName, label: `效果示例 ${slotNum}` });
+        continue;
+      }
+
+      const saved = await downloadSingleImage(url, candidate.ext, mediaDir, baseSlug);
+      if (saved) {
+        usedSampleIds.add(candidate.sampleId);
+        media.push({ filename: saved, label: `效果示例 ${slotNum}` });
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+
+  return media;
 }
 
 async function runPool(items, concurrency, worker) {
@@ -574,7 +772,7 @@ function writeCachedItem(cacheDir, key, payload) {
   writeJsonAtomic(path.join(cacheDir, `${key}.json`), payload);
 }
 
-async function processPanelRepo(repo, { mediaDir, cacheDir, skipMedia, noCache }) {
+export async function processPanelRepo(repo, { mediaDir, cacheDir, skipMedia, noCache, retryEmptyMedia = true }) {
   const match = repo.name.match(/^xxd-panel-(\d+)$/i);
   if (!match) return null;
   const panelNum = Number(match[1]);
@@ -584,6 +782,7 @@ async function processPanelRepo(repo, { mediaDir, cacheDir, skipMedia, noCache }
 
   const cached = readCachedItem(cacheDir, `panel-${paddedNum}`, mediaDir, skipMedia, noCache);
   if (cached) {
+    let dirty = false;
     // Refresh dynamic stars from repos list if updated
     if (repo.stargazers_count > 0 && cached.skill.stars !== repo.stargazers_count) {
       cached.skill.stars = repo.stargazers_count;
@@ -592,6 +791,19 @@ async function processPanelRepo(repo, { mediaDir, cacheDir, skipMedia, noCache }
         cached.prompt.ratingLabel = repo.stargazers_count >= 50 ? '精选面板' : '官方面板';
         cached.prompt.sortScore = 1000 + repo.stargazers_count * 10 - panelNum;
       }
+      dirty = true;
+    }
+    const cachedMedia = Array.isArray(cached.skill.media) ? cached.skill.media : [];
+    if (!skipMedia && retryEmptyMedia && cachedMedia.length === 0) {
+      const retriedMedia = await downloadPanelImages(rawRepo, mediaDir, paddedNum);
+      if (retriedMedia.length > 0) {
+        cached.skill.media = retriedMedia;
+        if (cached.prompt) cached.prompt.media = retriedMedia;
+        dirty = true;
+      }
+    }
+    if (dirty) {
+      writeCachedItem(cacheDir, `panel-${paddedNum}`, cached);
     }
     return cached;
   }
@@ -627,20 +839,7 @@ async function processPanelRepo(repo, { mediaDir, cacheDir, skipMedia, noCache }
   const subtitle = String(zh?.tagline || profile?.short_description || repo.description || '').trim();
   const summary = String(zh?.look || zh?.tagline || profile?.short_description || meta.description || repo.description || '').trim();
 
-  const media = [];
-  if (!skipMedia) {
-    for (const idx of ['01', '02']) {
-      const candidates = [
-        { url: `${rawRepo}/assets/examples/sample-${idx}.webp`, ext: 'webp' },
-        { url: `${rawRepo}/assets/examples/sample-${idx}.jpg`, ext: 'jpg' },
-        { url: `${rawRepo}/assets/examples/sample-${idx}.png`, ext: 'png' },
-      ];
-      const filename = await downloadBestImage(candidates, mediaDir, `panel-${paddedNum}-${idx}`);
-      if (filename) {
-        media.push({ filename, label: `效果示例 ${Number(idx)}` });
-      }
-    }
-  }
+  const media = skipMedia ? [] : await downloadPanelImages(rawRepo, mediaDir, paddedNum);
 
   const stars = Number(repo.stargazers_count || 0);
   const skill = {
@@ -916,6 +1115,105 @@ async function processFeaturedRepo(spec, repo, { cacheDir, noCache }) {
   return result;
 }
 
+async function processLayoutCompositions(layoutRepo, { mediaDir, cacheDir, skipMedia, noCache, limit, concurrency }) {
+  const branch = layoutRepo?.default_branch || 'main';
+  const rawRepo = `${RAW_BASE}/${LAYOUT_REPO_NAME}/${branch}`;
+  const catalogCachePath = path.join(cacheDir, 'layout-catalog.json');
+  const taxonomyCachePath = path.join(cacheDir, 'layout-taxonomy.json');
+
+  let catalog = !noCache ? readJsonSafe(catalogCachePath) : null;
+  let taxonomy = !noCache ? readJsonSafe(taxonomyCachePath) : null;
+
+  if (!Array.isArray(catalog) || catalog.length === 0) {
+    catalog = await fetchJsonOrNull(`${rawRepo}/v2/catalog.json`);
+    if (Array.isArray(catalog) && catalog.length > 0) {
+      writeJsonAtomic(catalogCachePath, catalog);
+    }
+  }
+  if (!taxonomy || !Array.isArray(taxonomy.categories)) {
+    taxonomy = await fetchJsonOrNull(`${rawRepo}/v2/taxonomy.json`);
+    if (taxonomy && Array.isArray(taxonomy.categories)) {
+      writeJsonAtomic(taxonomyCachePath, taxonomy);
+    }
+  }
+
+  if (!Array.isArray(catalog) || catalog.length === 0) {
+    throw new Error(`Failed to fetch ${LAYOUT_REPO_NAME}/v2/catalog.json`);
+  }
+
+  const taxIndex = buildLayoutTaxonomyIndex(taxonomy);
+  const selected = limit ? catalog.slice(0, limit) : catalog;
+  console.log(`[sync-xxd] Group E: syncing ${selected.length} 350-layout-compositions items...`);
+
+  let doneLayouts = 0;
+  const errors = [];
+  const results = await runPool(selected, concurrency, async (item) => {
+    const rawId = String(item?.id || '').trim();
+    const numId = Number(rawId);
+    const paddedId = Number.isFinite(numId) && numId > 0
+      ? String(Math.trunc(numId)).padStart(3, '0')
+      : rawId.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!paddedId) return null;
+
+    try {
+      const name = String(item.name || '').trim() || `构图版式 ${paddedId}`;
+      const category = String(item.category || '构图与版式').trim();
+      const subcategory = String(item.subcategory || '').trim();
+      const media = [];
+
+      if (!skipMedia && typeof item.thumbnail === 'string' && item.thumbnail.trim()) {
+        const baseSlug = `layout-${paddedId}`;
+        const targetName = `${baseSlug}.jpg`;
+        if (isSafeMediaFilename(targetName)) {
+          const targetPath = path.join(mediaDir, targetName);
+          let filename = null;
+          if (isValidExistingImageFile(targetPath, 'jpg')) {
+            filename = targetName;
+          } else {
+            const thumbUrl = `${rawRepo}/${encodePathSegments(item.thumbnail)}`;
+            filename = await downloadSingleImage(thumbUrl, 'jpg', mediaDir, baseSlug);
+          }
+          if (filename) {
+            media.push({ filename, label: `${name} 构图示意` });
+          }
+        }
+      }
+
+      const promptText = buildLayoutCompositionPrompt(item, taxIndex);
+      const numericOrder = Number.isFinite(numId) ? Math.trunc(numId) : 0;
+      const prompt = {
+        id: `xxd-layout-${paddedId}`,
+        title: `${name}（构图版式 ${paddedId}）`,
+        category,
+        tags: dedupeStrings([category, subcategory, '350种构图', '版式参考']),
+        promptText,
+        aspectRatio: aspectRatioFromDimensions(item.width, item.height),
+        favoriteCount: Math.max(1, 500 - numericOrder),
+        ratingLabel: '350构图库',
+        media,
+        sourceUrl: `https://github.com/${OWNER}/${LAYOUT_REPO_NAME}`,
+        sourceSkillSlug: LAYOUT_REPO_NAME,
+        sortScore: 850 - numericOrder,
+      };
+
+      doneLayouts++;
+      if (doneLayouts % 50 === 0 || doneLayouts === selected.length) {
+        console.log(`[sync-xxd] Group E progress: ${doneLayouts}/${selected.length} layouts processed`);
+      }
+      return prompt;
+    } catch (err) {
+      doneLayouts++;
+      errors.push({ group: 'E', id: `xxd-layout-${paddedId}`, error: err.message });
+      return null;
+    }
+  });
+
+  return {
+    prompts: results.filter(Boolean),
+    errors,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Main orchestrator
 // ---------------------------------------------------------------------------
@@ -960,7 +1258,15 @@ async function main() {
   // Group D: Featured utility / toolkit repos
   const featuredSpecs = applyLimit(FEATURED_REPOS);
 
-  const ctx = { mediaDir, cacheDir, skipMedia: args.skipMedia, noCache: args.noCache };
+  const ctx = {
+    mediaDir,
+    cacheDir,
+    skipMedia: args.skipMedia,
+    noCache: args.noCache,
+    retryEmptyMedia: args.retryEmptyMedia,
+    limit: args.limit,
+    concurrency: args.concurrency,
+  };
   const skills = [];
   const prompts = [];
   const errors = [];
@@ -1029,11 +1335,23 @@ async function main() {
     if (r?.prompt) prompts.push(r.prompt);
   }
 
+  // Group E: 350-layout-compositions visual composition prompts + JPG thumbnails
+  const layoutRepo = repoMap.get(LAYOUT_REPO_NAME) || { name: LAYOUT_REPO_NAME, default_branch: 'main', stargazers_count: 0 };
+  let layoutPrompts = [];
+  try {
+    const layoutRes = await processLayoutCompositions(layoutRepo, ctx);
+    layoutPrompts = layoutRes.prompts;
+    prompts.push(...layoutPrompts);
+    errors.push(...layoutRes.errors);
+  } catch (err) {
+    errors.push({ group: 'E', id: LAYOUT_REPO_NAME, error: err.message });
+  }
+
   skills.sort((a, b) => a.sortOrder - b.sortOrder || a.slug.localeCompare(b.slug));
   prompts.sort((a, b) => b.sortScore - a.sortScore || a.id.localeCompare(b.id));
 
   const mediaFiles = !args.skipMedia && fs.existsSync(mediaDir)
-    ? fs.readdirSync(mediaDir).filter((f) => !f.endsWith('.tmp'))
+    ? fs.readdirSync(mediaDir).filter((f) => !f.endsWith('.tmp') && isSafeMediaFilename(f))
     : [];
 
   const summary = {
@@ -1050,6 +1368,7 @@ async function main() {
       groupB_colorSkills: colorResults.filter((r) => r?.skill).length,
       groupC_shops: shopResults.filter((r) => r?.skill).length,
       groupD_featured: featuredResults.filter((r) => r?.skill).length,
+      groupE_layouts: layoutPrompts.length,
       errors: errors.length,
     },
     errors: errors.slice(0, 50),
