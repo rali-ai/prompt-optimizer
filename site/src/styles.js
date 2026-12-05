@@ -770,9 +770,6 @@ async function loadStylesList() {
       totalPages: Math.max(1, Number(data?.totalPages) || 1),
       categories
     }
-    if (data?.license) {
-      meta = { ...meta, license: normalizeLicense(data.license) }
-    }
     listLoading = false
     renderStylesListArea()
   } catch (err) {
@@ -942,10 +939,7 @@ function bindDialogListeners() {
       }
 
       if (event.target.closest('[data-download-style-md]') && activePromptDetail) {
-        const exported = formatVisualPromptMarkdown(
-          activePromptDetail,
-          activePromptDetail.license ?? meta?.license
-        )
+        const exported = formatVisualPromptMarkdown(activePromptDetail)
         downloadTextFile(exported.filename, exported.content)
         showToast(currentCopy().downloadedMarkdown)
         return
