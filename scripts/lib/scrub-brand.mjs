@@ -30,7 +30,7 @@ const EXPLICIT_SKILL_META = Object.freeze({
 });
 
 export const BRAND_RESIDUAL_RE =
-  /小小东|晓晓东|xiaoxiaodong|nevertoday|xxd-com-\d+|商业授权|\bxxd\b|xxd[-_]/i;
+  /小小东|晓晓东|xiaoxiaodong|nevertoday|xxd|商业授权/i;
 
 export function cleanBrandSlug(raw) {
   const original = String(raw ?? '').trim();
@@ -124,7 +124,7 @@ export function scrubBrandText(rawText) {
     .replace(/\bxxd-strip-ai-meta\b/gi, 'strip-ai-meta')
     .replace(/\bxiaoxiaodong-vps\b/gi, 'vps-deploy-guide')
     .replace(/\bxxd-([a-z0-9][a-z0-9-]*)\b/gi, '$1')
-    .replace(/\bxxd_([a-z0-9_]+)\b/gi, 'theme_$1')
+    .replace(/\bxxd_/gi, 'theme_')
     .replace(/XXD\s+Color\s+Schemes\s+for\s+Rime/gi, 'Rime 输入法配色方案')
     .replace(/小小东\s*UI\s*Kit/gi, 'UI Kit 界面设计组件库')
     .replace(/小小东\s*VPS/gi, 'VPS 部署指南')
