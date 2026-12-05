@@ -3,11 +3,10 @@ import { safeExternalHref } from './locale.js'
 import { OPTIMIZER_URL } from './shell.js'
 
 export const DEFAULT_LICENSE = Object.freeze({
-  code: 'XXD-COM-008',
-  licensor: '小小东 AI',
+  code: '',
+  licensor: '',
   licensee: '高词 GoPrmpt',
-  notice:
-    '本专区内容经小小东 AI 商业授权，仅供高词会员站内学习与个人使用；本专区由高词独立运营维护，非小小东官方渠道。'
+  notice: ''
 })
 
 export const SKILLS_PAGE_SIZE = 36
@@ -41,9 +40,7 @@ const TIER_LABELS = {
 
 const AUTH_COPY = {
   'zh-CN': {
-    licenseRibbon: (licensor, code) => `经${licensor}商业授权 · 授权编号 ${code}`,
-    licenseDefaultNotice: DEFAULT_LICENSE.notice,
-    memberBadge: '会员专属授权专区',
+    memberBadge: '会员专属专区',
     statsLine: (skills, prompts) => `已收录 ${skills} 个 SKILL · ${prompts} 套视觉提示词`,
     tabLogin: '登录高词账号',
     tabRegister: '免费注册',
@@ -61,7 +58,7 @@ const AUTH_COPY = {
     accountNote: '同一高词账号与 goprmpt.net 工作台、浏览器侧边栏插件完全互通。',
     tierLockedTitle: '当前会员等级暂未开通此专区',
     tierLockedBody: (username, currentTier, requiredTier) =>
-      `当前账号「${username}」（${currentTier}）已登录，该授权专区需「${requiredTier}」及以上会员等级。`,
+      `当前账号「${username}」（${currentTier}）已登录，该会员专区需「${requiredTier}」及以上会员等级。`,
     tierLockedHint: '前往高词工作台查看公告与会员说明，或切换其他已开通账号登录。',
     openWorkbench: '前往高词工作台',
     logout: '退出登录',
@@ -77,21 +74,18 @@ const AUTH_COPY = {
     registerFailed: '注册失败，请检查填写信息后重试',
     lightboxAria: '大图预览',
     lightboxClose: '关闭大图预览',
-    discoveryBadge: '会员专属 · 商业授权专区',
+    discoveryBadge: '会员专属专区',
     discoveryTitle: '探索视觉提示词库与 SKILL 技能库',
     discoveryBody:
-      '高词会员可直达商业授权视觉提示词精选与可一键安装的 Agent SKILL 技能库，支持检索筛选、高清样图预览与一键复制下载。',
+      '高词会员可直达精选视觉提示词库与 Agent SKILL 技能库，支持检索筛选、高清样图预览与一键复制下载。',
     discoveryStylesTitle: '视觉提示词库',
     discoveryStylesDesc: '多画幅样图预览、按分类/比例检索、一键复制与 Markdown 导出',
     discoverySkillsTitle: 'SKILL 技能库',
-    discoverySkillsDesc: '一键复制安装命令、在线查阅与下载 SKILL.md',
+    discoverySkillsDesc: '在线查阅说明、一键复制与直接下载 SKILL.md',
     discoveryEnter: '进入专区 →'
   },
   en: {
-    licenseRibbon: (licensor, code) => `Commercially Licensed by ${licensor} · License ${code}`,
-    licenseDefaultNotice:
-      'Commercially licensed content for GoPrmpt members only. Independently operated by GoPrmpt; not an official channel of the licensor.',
-    memberBadge: 'Member-Exclusive Licensed Channel',
+    memberBadge: 'Members-Only Channel',
     statsLine: (skills, prompts) => `${skills} Skills · ${prompts} Visual Prompts curated`,
     tabLogin: 'Sign in',
     tabRegister: 'Free Sign up',
@@ -109,7 +103,7 @@ const AUTH_COPY = {
     accountNote: 'Your GoPrmpt account works seamlessly across goprmpt.net workbench and the browser extension.',
     tierLockedTitle: 'Membership upgrade required',
     tierLockedBody: (username, currentTier, requiredTier) =>
-      `Signed in as "${username}" (${currentTier}). This licensed channel requires ${requiredTier} or higher.`,
+      `Signed in as "${username}" (${currentTier}). This member channel requires ${requiredTier} or higher.`,
     tierLockedHint: 'Visit the GoPrmpt workbench for membership announcements, or switch accounts below.',
     openWorkbench: 'Open Workbench',
     logout: 'Sign out',
@@ -125,14 +119,14 @@ const AUTH_COPY = {
     registerFailed: 'Registration failed. Please check your details and try again.',
     lightboxAria: 'Image preview',
     lightboxClose: 'Close preview',
-    discoveryBadge: 'Members Only · Licensed Channels',
+    discoveryBadge: 'Members Only',
     discoveryTitle: 'Explore Visual Prompts & Agent Skills',
     discoveryBody:
-      'GoPrmpt members unlock curated visual style prompts with gallery previews and one-click installable SKILL.md packages.',
+      'GoPrmpt members unlock curated visual style prompts with gallery previews and ready-to-use SKILL.md packages.',
     discoveryStylesTitle: 'Visual Prompts',
     discoveryStylesDesc: 'Gallery previews, aspect-ratio filtering, one-click copy & Markdown export',
     discoverySkillsTitle: 'Skills Library',
-    discoverySkillsDesc: 'One-click install command copy, SKILL.md preview & direct download',
+    discoverySkillsDesc: 'Browse docs online, copy content, and download SKILL.md directly',
     discoveryEnter: 'Explore →'
   }
 }
@@ -430,6 +424,7 @@ export function renderPaginationHtml({ page = 1, totalPages = 1, total = 0, loca
 export function sanitizeFilenamePart(raw, fallback = 'prompt') {
   const cleaned = String(raw ?? '')
     .trim()
+    .replace(/^xxd[-_]+/i, '')
     .replace(/[^a-zA-Z0-9._\-\u4e00-\u9fa5]+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^[-.]+|[-.]+$/g, '')
@@ -437,8 +432,7 @@ export function sanitizeFilenamePart(raw, fallback = 'prompt') {
   return cleaned || fallback
 }
 
-export function formatVisualPromptMarkdown(prompt, license = DEFAULT_LICENSE) {
-  const lic = normalizeLicense(license)
+export function formatVisualPromptMarkdown(prompt) {
   const id = sanitizeFilenamePart(prompt?.id, 'visual-prompt')
   const title = String(prompt?.title ?? '').trim() || id
   const category = String(prompt?.category ?? '').trim()
@@ -473,33 +467,14 @@ export function formatVisualPromptMarkdown(prompt, license = DEFAULT_LICENSE) {
     )
   }
 
-  lines.push(
-    '---',
-    '',
-    `> 经${lic.licensor}商业授权 · 授权编号 ${lic.code}  `,
-    `> ${lic.notice}`,
-    ''
-  )
-
   return {
     filename: `${id}.md`,
     content: lines.join('\n')
   }
 }
 
-export function renderLicenseBadge(license, locale = 'zh-CN', { compact = false } = {}) {
-  const lic = normalizeLicense(license)
-  const copy = authCopy(locale)
-  const notice = locale === 'en' ? copy.licenseDefaultNotice : lic.notice
-  return `
-    <div class="xxd-license-ribbon${compact ? ' xxd-license-ribbon--compact' : ''}" role="note">
-      <div class="xxd-license-ribbon__head">
-        <span class="xxd-license-ribbon__dot" aria-hidden="true"></span>
-        <strong class="xxd-license-ribbon__title">${escapeHtml(copy.licenseRibbon(lic.licensor, lic.code))}</strong>
-      </div>
-      ${compact ? '' : `<p class="xxd-license-ribbon__notice">${escapeHtml(notice)}</p>`}
-    </div>
-  `.trim()
+export function renderLicenseBadge() {
+  return ''
 }
 
 export function renderMemberBar(user, locale = 'zh-CN') {
@@ -538,7 +513,6 @@ export function renderMemberGate({
   busy = false
 } = {}) {
   const copy = authCopy(locale)
-  const license = normalizeLicense(meta?.license)
   const skillCount = Number.isFinite(Number(meta?.skillCount)) ? Math.max(0, Math.floor(Number(meta.skillCount))) : 0
   const promptCount = Number.isFinite(Number(meta?.promptCount)) ? Math.max(0, Math.floor(Number(meta.promptCount))) : 0
   const statsHtml =
@@ -570,8 +544,6 @@ export function renderMemberGate({
             <a class="button button--primary" href="${OPTIMIZER_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.openWorkbench)}</a>
             <button type="button" class="button" data-xxd-logout>${escapeHtml(copy.logout)}</button>
           </div>
-
-          ${renderLicenseBadge(license, locale)}
         </div>
       </section>
     `.trim()
@@ -656,7 +628,6 @@ export function renderMemberGate({
         </form>
 
         <p class="xxd-gate__sync-note">${escapeHtml(copy.accountNote)}</p>
-        ${renderLicenseBadge(license, locale)}
       </div>
     </section>
   `.trim()
@@ -664,7 +635,6 @@ export function renderMemberGate({
 
 export function renderDiscoveryBanner(locale = 'zh-CN', { variant = 'home' } = {}) {
   const copy = authCopy(locale)
-  const licenseLine = copy.licenseRibbon(DEFAULT_LICENSE.licensor, DEFAULT_LICENSE.code)
 
   if (variant === 'library') {
     return `
@@ -672,7 +642,6 @@ export function renderDiscoveryBanner(locale = 'zh-CN', { variant = 'home' } = {
         <div class="xxd-discovery-strip__copy">
           <div class="xxd-discovery-strip__badges">
             <span class="pill">${escapeHtml(copy.discoveryBadge)}</span>
-            <span class="xxd-discovery-strip__license">${escapeHtml(licenseLine)}</span>
           </div>
           <strong>${escapeHtml(copy.discoveryTitle)}</strong>
           <p>${escapeHtml(copy.discoveryBody)}</p>
@@ -694,7 +663,6 @@ export function renderDiscoveryBanner(locale = 'zh-CN', { variant = 'home' } = {
             <h2>${escapeHtml(copy.discoveryTitle)}</h2>
             <p class="section-lead">${escapeHtml(copy.discoveryBody)}</p>
           </div>
-          <span class="xxd-discovery-pill">${escapeHtml(licenseLine)}</span>
         </div>
         <div class="xxd-home-discovery__cards">
           <a class="xxd-channel-card" href="/styles/">

@@ -200,6 +200,7 @@ test('unauthenticated meta leaks zero content and all member/media routes return
     assert.equal(metaText.includes('pptx-pro'), false);
     assert.equal(metaText.includes('skill-cover.png'), false);
     assert.equal(metaText.includes('prompt-sample.webp'), false);
+    assert.equal(/小小东|XXD-COM|商业授权/i.test(metaText), false);
 
     const meta = JSON.parse(metaText);
     assert.deepEqual(Object.keys(meta).sort(), [
@@ -804,7 +805,8 @@ test('search, filters, sorting, pagination, SKILL.md frontmatter download, media
     const nonceMatch = csp.match(/script-src 'nonce-([^']+)'/);
     assert.ok(nonceMatch);
     const adminHtml = await adminHtmlRes.text();
-    assert.ok(adminHtml.includes('小小东商业授权库（XXD-COM-008）'));
+    assert.ok(adminHtml.includes('视觉提示词与 SKILL 技能库'));
+    assert.equal(/小小东|XXD-COM|商业授权/i.test(adminHtml), false);
     assert.ok(adminHtml.includes('id="xxdMinTierSelect"'));
     assert.ok(adminHtml.includes('id="xxdImportFileInput"'));
     assert.ok(adminHtml.includes(`<script nonce="${nonceMatch[1]}">`));

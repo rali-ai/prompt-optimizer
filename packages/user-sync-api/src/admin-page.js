@@ -567,9 +567,9 @@ export function renderAdminHtml({
       <section class="card" id="xxdLibraryCard">
         <div class="card-head" style="margin-bottom:14px;">
           <div>
-            <div class="switch-eyebrow">商业授权内容库 · XXD-COM-008</div>
-            <h2>小小东商业授权库（XXD-COM-008）</h2>
-            <p class="muted">管理授权 SKILL 与视觉提示词库的最低会员访问门槛及 JSON 批量导入（独立 SQLite 存储，不影响用户登录与积分）。</p>
+            <div class="switch-eyebrow">会员专属内容库</div>
+            <h2>视觉提示词与 SKILL 技能库</h2>
+            <p class="muted">管理会员专属 SKILL 与视觉提示词库的最低访问门槛及 JSON 批量导入（独立 SQLite 存储，不影响用户登录与积分）。</p>
           </div>
           <div class="announcements-head-actions">
             <span id="xxdAccessBadge" class="badge badge-ok">当前门槛：${escapeHtml(xxdTierLabels[safeXxdMinTier])}</span>
@@ -580,7 +580,7 @@ export function renderAdminHtml({
           <div class="stat-card">
             <div class="stat-label">已收录 SKILL 数</div>
             <div class="stat-value stat-accent" id="xxdStatSkills">-</div>
-            <div class="stat-sub">商业授权 Agent 技能库</div>
+            <div class="stat-sub">会员专属 Agent 技能库</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">已收录视觉提示词数</div>
@@ -590,12 +590,12 @@ export function renderAdminHtml({
           <div class="stat-card">
             <div class="stat-label">本地样张图数量</div>
             <div class="stat-value" id="xxdStatMedia">-</div>
-            <div class="stat-sub">仅限已登录授权会员读取</div>
+            <div class="stat-sub">仅限已登录会员读取</div>
           </div>
         </div>
 
         <form id="xxdTierForm" class="xxd-tier-row">
-          <label>授权库最低会员等级
+          <label>内容库最低会员等级
             <select id="xxdMinTierSelect">
               <option value="free"${safeXxdMinTier === 'free' ? ' selected' : ''}>所有注册登录会员 (free)</option>
               <option value="standard"${safeXxdMinTier === 'standard' ? ' selected' : ''}>标准会员及以上 (standard)</option>
@@ -2495,11 +2495,11 @@ export function renderAdminHtml({
           });
           const body = await res.json();
           if (!res.ok) {
-            showNotice(body.error || '保存授权库门槛失败', true);
+            showNotice(body.error || '保存内容库门槛失败', true);
             return;
           }
           renderXxdMinTier(body.xxdMinTier || nextTier);
-          showNotice('已更新小小东授权库最低会员等级：' + (XXD_TIER_LABELS[body.xxdMinTier || nextTier] || nextTier) + '。');
+          showNotice('已更新会员内容库最低会员等级：' + (XXD_TIER_LABELS[body.xxdMinTier || nextTier] || nextTier) + '。');
         } catch (err) {
           showNotice('网络异常：' + err.message, true);
         } finally {

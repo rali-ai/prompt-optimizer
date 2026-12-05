@@ -23,10 +23,8 @@ import {
   formatCompactCount,
   formatVisualPromptMarkdown,
   logoutMember,
-  normalizeLicense,
   openLightbox,
   parseStylesUrlState,
-  renderLicenseBadge,
   renderLightboxDialog,
   renderMemberBar,
   renderMemberGate,
@@ -43,10 +41,10 @@ const copyByLocale = {
   'zh-CN': {
     metaTitle: '视觉提示词库 · 高词 GoPrmpt',
     metaDescription:
-      '经小小东 AI 商业授权（XXD-COM-008）的会员专属视觉提示词库，支持分类与画幅比例检索、高清样图预览、一键复制与 Markdown 导出。',
+      '高词会员专属视觉提示词库，支持分类与画幅比例检索、高清样图预览、一键复制与 Markdown 导出。',
     heading: '视觉提示词库',
     lead: '面向 AI 图像与视觉设计的高密度提示词精选，支持按画幅比例与视觉风格检索、多图样张对比及一键导出。',
-    gateDesc: '登录高词会员账号即可浏览全部商业授权视觉提示词、样图画廊与完整提示词正文。',
+    gateDesc: '登录高词会员账号即可浏览全部精选视觉提示词、样图画廊与完整提示词正文。',
     crossLibrary: '163 条通用词库 →',
     crossSkills: 'SKILL 技能库 →',
     totalBadge: (n) => `共收录 ${n} 套视觉提示词`,
@@ -95,10 +93,10 @@ const copyByLocale = {
   en: {
     metaTitle: 'Visual Prompts · GoPrmpt',
     metaDescription:
-      'Member-exclusive visual prompt library commercially licensed by XXD-COM-008. Filter by category and aspect ratio, preview galleries, copy and export Markdown.',
+      'Member-exclusive visual prompt library on GoPrmpt. Filter by category and aspect ratio, preview galleries, copy and export Markdown.',
     heading: 'Visual Prompts',
     lead: 'Curated visual design & AI image prompts with multi-image sample galleries, aspect-ratio filtering, one-click copy, and Markdown export.',
-    gateDesc: 'Sign in with your GoPrmpt member account to unlock all commercially licensed visual style prompts and sample galleries.',
+    gateDesc: 'Sign in with your GoPrmpt member account to browse all curated visual style prompts and sample galleries.',
     crossLibrary: '163 General Prompts →',
     crossSkills: 'Skills Library →',
     totalBadge: (n) => `${n} Visual Prompts`,
@@ -418,7 +416,6 @@ function renderStylesListArea() {
 
 function renderStyleDrawerContent() {
   const copy = currentCopy()
-  const license = normalizeLicense(activePromptDetail?.license ?? meta?.license)
 
   if (detailLoading) {
     return `
@@ -573,8 +570,6 @@ function renderStyleDrawerContent() {
         </div>
         <pre class="prompt-preview xxd-style-prompt-pre">${escapeHtml(promptText)}</pre>
       </section>
-
-      ${renderLicenseBadge(license, locale)}
     </div>
 
     <footer class="drawer__actions">
@@ -654,7 +649,6 @@ function renderChannelMain() {
           <a class="button" href="/skills/">${escapeHtml(copy.crossSkills)}</a>
         </div>
       </div>
-      ${renderLicenseBadge(meta.license, locale)}
     </section>
 
     <section class="section xxd-channel-section" aria-label="${escapeHtml(copy.heading)}">

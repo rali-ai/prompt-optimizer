@@ -1395,11 +1395,6 @@
     "before": "帮我做 6 张小红书图片，主题是新手露营装备清单，风格要统一。",
     "after": "【第 1 步：写分镜，先不要画图】\n我要做一组小红书 6 图卡片，主题“新手第一次露营，装备只买这些”，读者是没露营过的上班族。请先写分镜，分两部分：\n\n一、全套共用的视觉描述\n配色（写出 3 到 4 个具体颜色）、字体风格、图形语言、画面比例（竖版 3:4）。\n\n二、每页的内容和版式\n按第 1 到第 6 页逐页写：这一页的标题（6 张标题互不重复，每个不超过 10 个字）、要讲的要点、主体元素、版式类型（封面大字、清单、对比、数字汇总等，相邻两页的版式不能相同）。\n建议分页：封面、帐篷和睡袋、炊具、照明、容易忘带的小东西、预算汇总。\n\n【第 2 步：画封面】\n按分镜里的“全套共用的视觉描述”和第 1 页内容画封面。画面文字只有标题“新手露营装备清单”，不出现其他文字。\n\n【第 3 步：画第 2 到第 6 页，每页附上封面作为参考图】\n这是一套图的第 {{页码}} 页，内容按分镜第 {{页码}} 页执行。\n沿用：参考图的配色、字体风格和图形语言。\n不沿用：参考图的构图和版式。这一页按自己的内容重新排版，不要照抄封面的布局，也不要重复封面的标题。\n画面文字只有本页标题和不超过 4 个短词的标注。",
     "exercise": "选一个你想发的多图笔记主题（比如“一周减脂早餐”“入职第一个月学到的事”），按三步法做一遍：先写分镜，把共用视觉描述和每页版式分开写；再画封面；最后带着封面画其余页。画完六张并排看，记下哪张版式和封面太像，改提示词里的“不沿用”那句再重画。",
-    "source": {
-      "name": "小小东 · 公开 Wiki《画一整套图》",
-      "url": "https://vip.xiaoxiaodong.ai/wiki/codex-responses-intro",
-      "license": "公开文章的写法参考，原创示例"
-    },
     "en": {
       "title": "Pattern 12: A consistent image set without identical layouts",
       "summary": "For a set of images, write a storyboard, draw the cover first to set the look, then pass the cover as a reference for every other slide, reusing its palette, type and graphic language while designing each layout around that slide's content.",

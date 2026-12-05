@@ -21,6 +21,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { scrubPromptRecord } from './lib/scrub-brand.mjs';
 
 const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
 const MAX_SAMPLES_PER_STYLE = 4;
@@ -367,7 +368,7 @@ export function extractStyleFromZipBuffer(zipBuffer, sourceName, unzipSync) {
     mediaBuffers.push({ filename, buffer: buf });
   }
 
-  const prompt = {
+  const prompt = scrubPromptRecord({
     id: parsed.id,
     title: parsed.title,
     category: parsed.category,
@@ -377,10 +378,10 @@ export function extractStyleFromZipBuffer(zipBuffer, sourceName, unzipSync) {
     favoriteCount: 0,
     ratingLabel: '站内精选',
     media: mediaRefs,
-    sourceUrl: 'https://vip.xiaoxiaodong.ai/',
+    sourceUrl: '',
     sourceSkillSlug: '',
     sortScore: 2500,
-  };
+  });
 
   return { prompt, mediaBuffers, sourceName };
 }
@@ -686,8 +687,7 @@ async function main() {
     writeFileAtomicSync(
       path.join(args.outBundle, 'summary.json'),
       `${JSON.stringify({
-        format: 'goprmpt-xxd-bundle-v1',
-        source: 'vip.xiaoxiaodong.ai',
+        format: 'goprmpt-vault-bundle-v1',
         generatedAt: new Date().toISOString(),
         counts: {
           ...report,

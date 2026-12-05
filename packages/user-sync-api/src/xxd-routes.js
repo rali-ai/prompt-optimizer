@@ -143,6 +143,7 @@ function countMediaFiles(mediaDir) {
 
 function toSafeDownloadSlug(slug) {
   return String(slug || '')
+    .replace(/^(?:xxd|xiaoxiaodong)[-_]+/i, '')
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '') || 'skill';
 }
@@ -171,7 +172,7 @@ export function createXxdRouteHandler({
     const userRow = authenticate(req);
     if (!userRow) {
       sendStatusOrJson(req, res, 401, {
-        error: '请先注册并登录高词会员账号后查看授权内容',
+        error: '请先注册并登录高词会员账号后查看会员专属内容',
         code: 'auth_required',
       });
       return null;
@@ -187,7 +188,7 @@ export function createXxdRouteHandler({
     const now = Date.now();
     if (userRow.role !== 'admin' && !tierMeetsRequirement(userRow, minTier, now)) {
       sendStatusOrJson(req, res, 403, {
-        error: '该授权内容需要更高会员等级',
+        error: '该会员专属内容需要更高会员等级',
         code: 'tier_required',
         requiredTier: minTier,
         effectiveTier: getEffectiveTier(userRow, now),

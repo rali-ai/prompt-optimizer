@@ -114,10 +114,10 @@ test('pagination model and HTML handle single page, compact windows, clamping, a
   assert.match(enHtml, /60 total · Page 1 \/ 3/)
 })
 
-test('formatVisualPromptMarkdown outputs sanitized filename, prompt body, related skill link, and XXD-COM-008 notice', () => {
+test('formatVisualPromptMarkdown outputs sanitized filename, prompt body, related skill link, and zero upstream branding', () => {
   const result = formatVisualPromptMarkdown(
     {
-      id: 'poster/2026:spring?v=1',
+      id: 'xxd-poster/2026:spring?v=1',
       title: '东方水墨节气海报',
       category: '平面海报',
       aspectRatio: 'portrait',
@@ -137,7 +137,7 @@ test('formatVisualPromptMarkdown outputs sanitized filename, prompt body, relate
   assert.equal(result.content.includes('evil'), false)
   assert.ok(result.content.includes('现代新中式平面设计海报，宣纸留白。'))
   assert.ok(result.content.includes('https://goprmpt.com/skills/?slug=ink-poster-skill'))
-  assert.ok(result.content.includes('XXD-COM-008'))
+  assert.equal(/xxd|小小东|商业授权/i.test(result.content), false)
 })
 
 test('URL and color validators enforce strict boundaries against XSS and path traversal', () => {
@@ -175,7 +175,7 @@ test('URL and color validators enforce strict boundaries against XSS and path tr
   assert.equal(formatCompactCount(-5), '0')
 })
 
-test('license badge, member gate, and member bar escape dynamic fields strictly', () => {
+test('license badge is disabled and member gate/bar escape dynamic fields strictly without upstream branding', () => {
   const badgeHtml = renderLicenseBadge(
     {
       code: 'XXD-COM-008',
@@ -184,10 +184,7 @@ test('license badge, member gate, and member bar escape dynamic fields strictly'
     },
     'zh-CN'
   )
-  assert.equal(badgeHtml.includes('<script>'), false)
-  assert.ok(badgeHtml.includes('XXD-COM-008'))
-  assert.ok(badgeHtml.includes('&lt;script&gt;小小东 AI&lt;/script&gt;'))
-  assert.ok(badgeHtml.includes('仅供会员学习 &amp; &quot;非官方&quot;'))
+  assert.equal(badgeHtml, '')
 
   const loginGate = renderMemberGate({
     meta: { authenticated: false, hasAccess: false, skillCount: 48, promptCount: 320, license: DEFAULT_LICENSE },
@@ -202,6 +199,7 @@ test('license badge, member gate, and member bar escape dynamic fields strictly'
   assert.ok(loginGate.includes('goprmpt.net'))
   assert.equal(loginGate.includes('<img'), false)
   assert.ok(loginGate.includes('&lt;img src=x onerror=1&gt;'))
+  assert.equal(/小小东|XXD-COM|商业授权|xxd-license-ribbon/i.test(loginGate), false)
 
   const tierGate = renderMemberGate({
     meta: {
@@ -218,6 +216,7 @@ test('license badge, member gate, and member bar escape dynamic fields strictly'
   assert.ok(tierGate.includes('&lt;b&gt;alice&lt;/b&gt;'))
   assert.ok(tierGate.includes('专业会员'))
   assert.ok(tierGate.includes('data-xxd-logout'))
+  assert.equal(/小小东|XXD-COM|商业授权|xxd-license-ribbon/i.test(tierGate), false)
 
   const barHtml = renderMemberBar({ username: 'bob<1>', effectiveTier: 'pro', role: 'user' }, 'zh-CN')
   assert.equal(barHtml.includes('<1>'), false)
@@ -226,7 +225,7 @@ test('license badge, member gate, and member bar escape dynamic fields strictly'
   assert.ok(barHtml.includes('data-xxd-logout'))
 })
 
-test('navigation shell and discovery banners link cleanly to /styles/ and /skills/', () => {
+test('navigation shell and discovery banners link cleanly to /styles/ and /skills/ without upstream branding', () => {
   const headerSkills = renderSiteHeader({ locale: 'zh-CN', current: '/skills/' })
   assert.ok(headerSkills.includes('<a href="/styles/">视觉提示词</a>'))
   assert.ok(headerSkills.includes('<a href="/skills/" aria-current="page">SKILL 技能库</a>'))
@@ -236,12 +235,12 @@ test('navigation shell and discovery banners link cleanly to /styles/ and /skill
   assert.ok(footerEn.includes('<a href="/skills/">Skills</a>'))
 
   const homeBanner = renderDiscoveryBanner('zh-CN', { variant: 'home' })
-  assert.ok(homeBanner.includes('XXD-COM-008'))
+  assert.equal(/小小东|XXD-COM|商业授权/i.test(homeBanner), false)
   assert.ok(homeBanner.includes('href="/styles/"'))
   assert.ok(homeBanner.includes('href="/skills/"'))
 
   const libBanner = renderDiscoveryBanner('en', { variant: 'library' })
-  assert.ok(libBanner.includes('XXD-COM-008'))
+  assert.equal(/小小东|XXD-COM|Commercially Licensed/i.test(libBanner), false)
   assert.ok(libBanner.includes('href="/styles/"'))
   assert.ok(libBanner.includes('href="/skills/"'))
 })

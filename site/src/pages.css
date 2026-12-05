@@ -1890,49 +1890,6 @@ html:has(.drawer[open]) {
   color: var(--hero-accent-text);
 }
 
-/* License Attribution Ribbon */
-
-.xxd-license-ribbon {
-  display: grid;
-  gap: 5px;
-  padding: 13px 16px;
-  border: 1px solid var(--hero-chip-border);
-  border-left: 4px solid var(--accent);
-  border-radius: 14px;
-  background: var(--hero-chip-bg);
-}
-
-.xxd-license-ribbon--compact {
-  padding: 9px 14px;
-}
-
-.xxd-license-ribbon__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.xxd-license-ribbon__dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  background: var(--copper);
-}
-
-.xxd-license-ribbon__title {
-  color: var(--hero-accent-text);
-  font-size: 0.86rem;
-  font-weight: 700;
-}
-
-.xxd-license-ribbon__notice {
-  margin: 0;
-  color: var(--muted-strong);
-  font-size: 0.8rem;
-  line-height: 1.55;
-}
-
 /* Member Gate (Login / Register / Tier Notice) */
 
 .xxd-gate-wrap {

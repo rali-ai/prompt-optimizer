@@ -19,16 +19,14 @@ import {
   fetchXxdSkills,
   formatCompactCount,
   logoutMember,
-  normalizeLicense,
   openLightbox,
   parseSkillsUrlState,
-  renderLicenseBadge,
   renderLightboxDialog,
   renderMemberBar,
   renderMemberGate,
   renderPaginationHtml,
-  safeHttpsHref,
   safeMediaUrl,
+  sanitizeFilenamePart,
   showToast,
   submitMemberAuthForm
 } from './xxd-auth.js'
@@ -37,10 +35,10 @@ const copyByLocale = {
   'zh-CN': {
     metaTitle: 'SKILL 技能库 · 高词 GoPrmpt',
     metaDescription:
-      '经小小东 AI 商业授权（XXD-COM-008）的会员专属 Agent SKILL 技能库，支持检索筛选、一键复制安装命令与下载 SKILL.md。',
+      '高词会员专属 Agent SKILL 技能库，支持分类检索、在线查阅与一键下载 SKILL.md。',
     heading: 'SKILL 技能库',
-    lead: '精选可即装即用的 Agent SKILL 技能包，支持一键复制安装命令、在线查阅说明与直接下载 SKILL.md。',
-    gateDesc: '登录高词会员账号即可浏览全部商业授权 SKILL 技能包、安装命令与 SKILL.md 源码。',
+    lead: '精选实用 Agent SKILL 技能包，支持分类检索、在线查阅说明、一键复制与直接下载 SKILL.md。',
+    gateDesc: '登录高词会员账号即可浏览全部精选 SKILL 技能包与 SKILL.md 源码。',
     crossStyles: '浏览视觉提示词库 →',
     crossLibrary: '通用提示词库 →',
     totalBadge: (n) => `共收录 ${n} 个 SKILL`,
@@ -56,14 +54,10 @@ const copyByLocale = {
     allCategory: '全部',
     resultSummary: (shown, total) => `共找到 ${total} 个 SKILL，当前展示 ${shown} 个`,
     viewDetail: '查看详情',
-    copyInstall: '复制安装命令',
-    copiedInstall: '已复制安装命令',
     copySkillMd: '复制 SKILL.md',
     copiedSkillMd: '已复制 SKILL.md',
     downloadSkillMd: '下载 SKILL.md',
-    viewGithub: '查看 GitHub 仓库',
     copyFailed: '复制失败，请手动复制',
-    installTitle: '一键安装命令',
     galleryTitle: '预览图集',
     galleryZoomHint: '点击查看大图',
     skillMdTitle: 'SKILL.md 内容预览',
@@ -85,10 +79,10 @@ const copyByLocale = {
   en: {
     metaTitle: 'Skills Library · GoPrmpt',
     metaDescription:
-      'Member-exclusive Agent SKILL library commercially licensed by XXD-COM-008. Search, copy install commands, preview and download SKILL.md.',
+      'Member-exclusive Agent SKILL library on GoPrmpt. Search, preview, copy, and download SKILL.md.',
     heading: 'Skills Library',
-    lead: 'Curated Agent SKILL packages with one-click install commands, live SKILL.md previews, and direct downloads.',
-    gateDesc: 'Sign in with your GoPrmpt member account to unlock all commercially licensed Agent Skills and SKILL.md files.',
+    lead: 'Curated Agent SKILL packages with live SKILL.md previews, one-click copy, and direct downloads.',
+    gateDesc: 'Sign in with your GoPrmpt member account to browse all curated Agent Skills and SKILL.md files.',
     crossStyles: 'Visual Prompts →',
     crossLibrary: 'General Prompt Library →',
     totalBadge: (n) => `${n} Skills`,
@@ -104,14 +98,10 @@ const copyByLocale = {
     allCategory: 'All',
     resultSummary: (shown, total) => `${total} skills matched · showing ${shown}`,
     viewDetail: 'Details',
-    copyInstall: 'Copy Install',
-    copiedInstall: 'Install command copied',
     copySkillMd: 'Copy SKILL.md',
     copiedSkillMd: 'SKILL.md copied',
     downloadSkillMd: 'Download SKILL.md',
-    viewGithub: 'View on GitHub',
     copyFailed: 'Copy failed',
-    installTitle: 'Install Command',
     galleryTitle: 'Preview Gallery',
     galleryZoomHint: 'Click to zoom',
     skillMdTitle: 'SKILL.md Preview',
@@ -228,8 +218,9 @@ function renderSkillCard(item) {
     : []
   const shownKeywords = keywords.slice(0, 4)
   const extraCount = Math.max(0, keywords.length - shownKeywords.length)
-  const installCmd = String(item.installCmd ?? '').trim()
   const detailHref = `/skills/${buildSkillsUrlSearch({ ...state, slug })}`
+  const downloadHref = `/user-api/xxd/skills/${encodeURIComponent(slug)}/download`
+  const downloadName = `${sanitizeFilenamePart(slug, 'skill')}-SKILL.md`
 
   return `
     <li class="xxd-card xxd-skill-card">
@@ -246,7 +237,7 @@ function renderSkillCard(item) {
       <div class="xxd-card__body">
         <div class="xxd-card__meta">
           ${item.category ? `<span class="pill">${escapeHtml(item.category)}</span>` : ''}
-          ${stars > 0 ? `<span class="xxd-star-pill" title="GitHub Stars">★ ${escapeHtml(formatCompactCount(stars))}</span>` : ''}
+          ${stars > 0 ? `<span class="xxd-star-pill" title="Stars">★ ${escapeHtml(formatCompactCount(stars))}</span>` : ''}
         </div>
         <a class="xxd-card__title-link" href="${escapeHtml(detailHref)}" data-open-skill="${escapeHtml(slug)}">
           <h3 class="xxd-card__title">${escapeHtml(item.title || slug)}</h3>
@@ -265,8 +256,8 @@ function renderSkillCard(item) {
         <div class="xxd-card__actions">
           <button type="button" class="button xxd-card__btn" data-open-skill="${escapeHtml(slug)}">${escapeHtml(copy.viewDetail)}</button>
           ${
-            installCmd
-              ? `<button type="button" class="button button--primary xxd-card__btn" data-copy-install="${escapeHtml(installCmd)}">${escapeHtml(copy.copyInstall)}</button>`
+            item.hasSkillMd !== false
+              ? `<a class="button button--primary xxd-card__btn" href="${escapeHtml(downloadHref)}" download="${escapeHtml(downloadName)}">${escapeHtml(copy.downloadSkillMd)}</a>`
               : ''
           }
         </div>
@@ -377,7 +368,6 @@ function renderSkillsListArea() {
 
 function renderSkillDrawerContent() {
   const copy = currentCopy()
-  const license = normalizeLicense(activeSkillDetail?.license ?? meta?.license)
 
   if (detailLoading) {
     return `
@@ -413,8 +403,6 @@ function renderSkillDrawerContent() {
   const skill = activeSkillDetail
   const slug = String(skill.slug ?? '').trim()
   const stars = Number(skill.stars) || 0
-  const installCmd = String(skill.installCmd ?? '').trim()
-  const githubHref = safeHttpsHref(skill.githubUrl)
   const skillMd = typeof skill.skillMd === 'string' ? skill.skillMd : ''
   const keywords = Array.isArray(skill.keywords)
     ? skill.keywords.map((k) => String(k ?? '').trim()).filter(Boolean)
@@ -428,7 +416,7 @@ function renderSkillDrawerContent() {
         .filter((m) => Boolean(m.url))
     : []
   const downloadHref = `/user-api/xxd/skills/${encodeURIComponent(slug)}/download`
-  const downloadName = `${slug || 'skill'}-SKILL.md`
+  const downloadName = `${sanitizeFilenamePart(slug, 'skill')}-SKILL.md`
 
   return `
     <header class="drawer__header">
@@ -488,20 +476,6 @@ function renderSkillDrawerContent() {
           : ''
       }
 
-      ${
-        installCmd
-          ? `
-            <section class="drawer__section">
-              <h3>${escapeHtml(copy.installTitle)}</h3>
-              <div class="xxd-install-box">
-                <code class="xxd-install-box__cmd">${escapeHtml(installCmd)}</code>
-                <button type="button" class="button button--primary xxd-install-box__copy" data-copy-install="${escapeHtml(installCmd)}">${escapeHtml(copy.copyInstall)}</button>
-              </div>
-            </section>
-          `
-          : ''
-      }
-
       <section class="drawer__section">
         <div class="drawer__section-head">
           <h3>${escapeHtml(copy.skillMdTitle)}</h3>
@@ -513,8 +487,6 @@ function renderSkillDrawerContent() {
             : `<p class="drawer__summary">${escapeHtml(copy.skillMdEmpty)}</p>`
         }
       </section>
-
-      ${renderLicenseBadge(license, locale)}
     </div>
 
     <footer class="drawer__actions">
@@ -526,11 +498,6 @@ function renderSkillDrawerContent() {
       ${
         skillMd
           ? `<button type="button" class="button" data-copy-skill-md>${escapeHtml(copy.copySkillMd)}</button>`
-          : ''
-      }
-      ${
-        githubHref
-          ? `<a class="button" href="${escapeHtml(githubHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.viewGithub)} ↗</a>`
           : ''
       }
     </footer>
@@ -606,7 +573,6 @@ function renderChannelMain() {
           <a class="button" href="/library/">${escapeHtml(copy.crossLibrary)}</a>
         </div>
       </div>
-      ${renderLicenseBadge(meta.license, locale)}
     </section>
 
     <section class="section xxd-channel-section" aria-label="${escapeHtml(copy.heading)}">
@@ -715,9 +681,6 @@ async function loadSkillsList() {
       pageSize: Number(data?.pageSize) || SKILLS_PAGE_SIZE,
       totalPages: Math.max(1, Number(data?.totalPages) || 1),
       categories
-    }
-    if (data?.license) {
-      meta = { ...meta, license: normalizeLicense(data.license) }
     }
     listLoading = false
     renderSkillsListArea()
@@ -845,17 +808,6 @@ function bindDialogListeners() {
           src: zoomBtn.dataset.lightboxSrc,
           alt: zoomBtn.dataset.lightboxAlt ?? '',
           caption: zoomBtn.dataset.lightboxAlt ?? ''
-        })
-        return
-      }
-
-      const copyInstallBtn = event.target.closest('[data-copy-install]')
-      if (copyInstallBtn) {
-        const cmd = copyInstallBtn.dataset.copyInstall || ''
-        if (!cmd) return
-        const ok = await copyText(cmd, drawer)
-        showToast(ok ? currentCopy().copiedInstall : currentCopy().copyFailed, {
-          variant: ok ? 'ok' : 'error'
         })
         return
       }
@@ -1058,17 +1010,6 @@ function bindGlobalEvents() {
         void loadSkillsList()
         document.querySelector('.xxd-channel-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }
-      return
-    }
-
-    const copyInstallBtn = target.closest('[data-skills-grid] [data-copy-install]')
-    if (copyInstallBtn) {
-      const cmd = copyInstallBtn.dataset.copyInstall || ''
-      if (!cmd) return
-      const ok = await copyText(cmd)
-      showToast(ok ? currentCopy().copiedInstall : currentCopy().copyFailed, {
-        variant: ok ? 'ok' : 'error'
-      })
       return
     }
 

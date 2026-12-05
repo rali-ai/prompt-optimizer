@@ -4,11 +4,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { PayloadError } from './sanitize.js';
 
 export const XXD_LICENSE = Object.freeze({
-  code: 'XXD-COM-008',
-  licensor: '小小东 AI',
-  licensee: '承洋',
-  notice:
-    '内容经小小东 AI 商业授权使用（授权编号 XXD-COM-008），仅限高词注册登录会员站内查阅与使用，禁止转售、转授权或冒充官方主体。',
+  code: '',
+  licensor: '',
+  licensee: '高词 GoPrmpt',
+  notice: '',
 });
 
 export const SAFE_MEDIA_FILENAME_RE = /^[a-zA-Z0-9._-]{3,140}\.(webp|png|jpg|jpeg|gif)$/i;

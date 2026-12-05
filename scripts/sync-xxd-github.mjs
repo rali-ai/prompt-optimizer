@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { scrubPromptRecord, scrubSkillRecord } from './lib/scrub-brand.mjs';
 
 const OWNER = 'nevertoday';
 const RAW_BASE = `https://raw.githubusercontent.com/${OWNER}`;
@@ -1347,22 +1348,24 @@ async function main() {
     errors.push({ group: 'E', id: LAYOUT_REPO_NAME, error: err.message });
   }
 
-  skills.sort((a, b) => a.sortOrder - b.sortOrder || a.slug.localeCompare(b.slug));
-  prompts.sort((a, b) => b.sortScore - a.sortScore || a.id.localeCompare(b.id));
+  const cleanSkills = skills
+    .map((s) => scrubSkillRecord(s))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.slug.localeCompare(b.slug));
+  const cleanPrompts = prompts
+    .map((p) => scrubPromptRecord(p))
+    .sort((a, b) => b.sortScore - a.sortScore || a.id.localeCompare(b.id));
 
   const mediaFiles = !args.skipMedia && fs.existsSync(mediaDir)
     ? fs.readdirSync(mediaDir).filter((f) => !f.endsWith('.tmp') && isSafeMediaFilename(f))
     : [];
 
   const summary = {
-    format: 'goprmpt-xxd-bundle-v1',
-    authorization: 'XXD-COM-008',
-    owner: OWNER,
+    format: 'goprmpt-vault-bundle-v1',
     syncedAt: new Date().toISOString(),
     durationMs: Date.now() - startedAt,
     counts: {
-      totalSkills: skills.length,
-      totalPrompts: prompts.length,
+      totalSkills: cleanSkills.length,
+      totalPrompts: cleanPrompts.length,
       mediaFiles: mediaFiles.length,
       groupA_panels: panelResults.filter((r) => r?.skill).length,
       groupB_colorSkills: colorResults.filter((r) => r?.skill).length,
@@ -1374,8 +1377,8 @@ async function main() {
     errors: errors.slice(0, 50),
   };
 
-  writeJsonAtomic(path.join(args.out, 'skills.json'), skills);
-  writeJsonAtomic(path.join(args.out, 'prompts.json'), prompts);
+  writeJsonAtomic(path.join(args.out, 'skills.json'), cleanSkills);
+  writeJsonAtomic(path.join(args.out, 'prompts.json'), cleanPrompts);
   writeJsonAtomic(path.join(args.out, 'summary.json'), summary);
 
   console.log('[sync-xxd] Done:', JSON.stringify(summary.counts));
