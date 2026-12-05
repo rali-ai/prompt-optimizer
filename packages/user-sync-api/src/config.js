@@ -47,6 +47,10 @@ export function resolveSecret(envSecret, dbPath) {
 
 export function loadConfig(env = process.env) {
   const dbPath = (env.USER_SYNC_DB_PATH && env.USER_SYNC_DB_PATH.trim()) || '/data/user-sync/users.db';
+  const xxdDbPath =
+    (env.XXD_DB_PATH && env.XXD_DB_PATH.trim()) || path.join(path.dirname(dbPath), 'xxd-library.db');
+  const xxdMediaDir =
+    (env.XXD_MEDIA_DIR && env.XXD_MEDIA_DIR.trim()) || path.join(path.dirname(dbPath), '..', 'xxd-media');
   const secret = resolveSecret(env.USER_SYNC_SECRET, dbPath);
   const host = (env.USER_SYNC_HOST && env.USER_SYNC_HOST.trim()) || '127.0.0.1';
   const port = env.USER_SYNC_PORT === '0' ? 0 : parsePositiveInt(env.USER_SYNC_PORT, 3002);
@@ -55,6 +59,8 @@ export function loadConfig(env = process.env) {
     host,
     port,
     dbPath,
+    xxdDbPath,
+    xxdMediaDir,
     secret,
     membershipEnabled: parseBool(env.MEMBERSHIP_ENABLED, false),
     cookieSecure: parseBool(env.COOKIE_SECURE, false),

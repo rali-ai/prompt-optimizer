@@ -87,6 +87,14 @@
                   <NIcon :size="14"><BookOpen :stroke-width="1.75" /></NIcon>
                   <span>{{ isEn ? `${promptCount} Prompts` : `${promptCount} 条词库` }}</span>
                 </a>
+                <a class="gp-top-pill" href="https://goprmpt.com/styles/" target="_blank" rel="noopener noreferrer">
+                  <NIcon :size="14"><Palette :stroke-width="1.75" /></NIcon>
+                  <span>{{ isEn ? 'Visual Prompts' : '视觉提示词' }}</span>
+                </a>
+                <a class="gp-top-pill" href="https://goprmpt.com/skills/" target="_blank" rel="noopener noreferrer">
+                  <NIcon :size="14"><Blocks :stroke-width="1.75" /></NIcon>
+                  <span>{{ isEn ? 'Skills' : 'SKILL 技能库' }}</span>
+                </a>
                 <a class="gp-top-pill" href="https://goprmpt.com/learn/" target="_blank" rel="noopener noreferrer">
                   <NIcon :size="14"><GraduationCap :stroke-width="1.75" /></NIcon>
                   <span>{{ isEn ? `${lessonCount} Lessons` : `${lessonCount} 节教程` }}</span>
@@ -121,7 +129,7 @@ import { computed, ref, onMounted } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { NLayout, NLayoutHeader, NLayoutContent, NText, NIcon } from 'naive-ui'
-import { PanelLeftClose, PanelLeftOpen, BookOpen, GraduationCap } from '@lucide/vue'
+import { PanelLeftClose, PanelLeftOpen, BookOpen, GraduationCap, Palette, Blocks } from '@lucide/vue'
 import ToastUI from './Toast.vue'
 import AnnouncementBar from './AnnouncementBar.vue'
 import logoImage from '../assets/logo.svg'
@@ -348,6 +356,7 @@ const fallbackLogoSrc = createFallbackSvg()
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   text-decoration: none;
   color: var(--gp-muted, #52525B);
   background: var(--gp-surface, #FFFFFF);
@@ -361,7 +370,7 @@ const fallbackLogoSrc = createFallbackSvg()
   transform: translateY(-1px);
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1260px) {
   .gp-topbar-right {
     display: none;
   }

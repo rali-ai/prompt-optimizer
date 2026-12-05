@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
+import path from 'node:path';
 import { DEFAULT_ALLOWED_EXTENSION_IDS } from './config.js';
 import {
   SESSION_COOKIE_NAME,
@@ -59,6 +60,8 @@ import {
   serializeAdminPlatformModel,
   serializePublicPlatformModel,
 } from './platform-models.js';
+import { openXxdDatabase } from './xxd-db.js';
+import { createXxdRouteHandler } from './xxd-routes.js';
 
 const MAX_AUTH_BODY_BYTES = 16 * 1024;
 const MAX_ADMIN_BODY_BYTES = 64 * 1024;
@@ -409,6 +412,11 @@ export function createApp(config, options = {}) {
       ? config.transientCooldownMs
       : DEFAULT_TRANSIENT_COOLDOWN_MS;
   const db = openDatabase(config.dbPath);
+  const xxdDbPath =
+    config.xxdDbPath || path.join(path.dirname(config.dbPath), 'xxd-library.db');
+  const xxdMediaDir =
+    config.xxdMediaDir || path.join(path.dirname(config.dbPath), '..', 'xxd-media');
+  const xxdDb = openXxdDatabase(xxdDbPath);
   if (config.adminUsername && config.adminPassword) {
     db.bootstrapAdmin({
       username: config.adminUsername,
@@ -600,6 +608,7 @@ export function createApp(config, options = {}) {
     return {
       membershipEnabled: isMembershipEnabled(),
       monthlyCredits: db.getMonthlyCredits(),
+      xxdMinTier: db.getXxdMinTier(),
       emailResetEnabled: mail.enabled,
       resendConfigured: mail.enabled,
       resendKeyHint: maskApiKey(mail.apiKey),
@@ -607,6 +616,18 @@ export function createApp(config, options = {}) {
       mailSource: mail.source,
     };
   }
+
+  const handleXxdRequest = createXxdRouteHandler({
+    db,
+    xxdDb,
+    xxdMediaDir,
+    authenticate,
+    requireAdmin,
+    sendJson,
+    readJsonBody,
+    decodePathParam,
+    serializeUser,
+  });
 
   async function handleRequest(req, res) {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
@@ -623,6 +644,10 @@ export function createApp(config, options = {}) {
 
     if (method === 'GET' && pathname === '/user-api/healthz') {
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (await handleXxdRequest(req, res, url, pathname, method)) {
+      return;
     }
 
     if (method === 'GET' && pathname === '/user-api/announcements/active') {
@@ -1456,6 +1481,7 @@ export function createApp(config, options = {}) {
         username: userRow?.username || '',
         membershipEnabled: settings.membershipEnabled,
         monthlyCredits: settings.monthlyCredits,
+        xxdMinTier: settings.xxdMinTier,
         emailResetEnabled: settings.emailResetEnabled,
         resendKeyHint: settings.resendKeyHint,
         mailFrom: settings.mailFrom,
@@ -1501,6 +1527,14 @@ export function createApp(config, options = {}) {
         const creditsPatch = parseMonthlyCreditsPatch(body.monthlyCredits);
         db.setMonthlyCredits(creditsPatch);
         db.ensureMonthlyCreditGrantsForAllActive();
+        touched = true;
+      }
+
+      if (body.xxdMinTier !== undefined) {
+        if (!isValidTier(body.xxdMinTier)) {
+          throw new PayloadError('xxdMinTier 必须为有效的会员等级（free / standard / pro / internal）', 400);
+        }
+        db.setXxdMinTier(body.xxdMinTier);
         touched = true;
       }
 
@@ -1978,6 +2012,7 @@ export function createApp(config, options = {}) {
   return {
     server,
     db,
+    xxdDb,
     authRateLimiter,
     loginAccountRateLimiter,
     aiRateLimiter,
@@ -2001,6 +2036,7 @@ export function createApp(config, options = {}) {
     close() {
       return new Promise((resolve) => {
         server.close(() => {
+          xxdDb.close();
           db.close();
           resolve();
         });

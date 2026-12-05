@@ -3,6 +3,7 @@ import { categories, prompts } from 'virtual:library/prompts'
 import { lessons } from 'virtual:library/lessons'
 import { OPTIMIZER_URL, initSiteChrome, renderSiteFooter, renderSiteHeader, siteBackground } from './shell.js'
 import { escapeHtml } from './html.js'
+import { renderDiscoveryBanner } from './xxd-auth.js'
 
 const EXTENSION_VERSION = '2.16.0'
 const EXTENSION_DOWNLOAD_FILENAME = `goprmpt-extension-${EXTENSION_VERSION}.zip`
@@ -595,6 +596,9 @@ function renderApp(locale, { preserveFocus = false } = {}) {
             ${renderFeaturedCardsHtml(locale, activeFilterKey)}
           </div>
         </section>
+
+        <!-- 4.5 Member-Exclusive Visual Prompts & Skills Discovery -->
+        ${renderDiscoveryBanner(locale, { variant: 'home' })}
 
         <!-- 5. Academy Dual-Track Preview -->
         <section class="section--plain" id="academy">

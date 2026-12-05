@@ -18,6 +18,8 @@ export const chromeCopy = {
     nav: {
       product: '工作台',
       library: '提示词库',
+      styles: '视觉提示词',
+      skills: 'SKILL 技能库',
       learn: '教程与写法',
       extension: '浏览器插件',
       guide: '使用手册',
@@ -45,6 +47,8 @@ export const chromeCopy = {
     nav: {
       product: 'Workbench',
       library: 'Prompt Library',
+      styles: 'Visual Prompts',
+      skills: 'Skills',
       learn: 'Learn',
       extension: 'Extension',
       guide: 'Guide',
@@ -179,6 +183,8 @@ export function renderSiteHeader({ locale = 'zh-CN', current = '', showLocale = 
       <nav class="site-nav" id="site-nav" aria-label="Primary">
         <a href="${OPTIMIZER_URL}" target="_blank" rel="noopener noreferrer">${copy.nav.product}</a>
         ${renderPageLink('/library/', copy.nav.library, current)}
+        ${renderPageLink('/styles/', copy.nav.styles, current)}
+        ${renderPageLink('/skills/', copy.nav.skills, current)}
         ${renderPageLink('/learn/', copy.nav.learn, current)}
         <a href="/#extension">${copy.nav.extension}</a>
         ${renderPageLink('/guide/', copy.nav.guide, current)}
@@ -205,6 +211,8 @@ export function renderSiteFooter({ locale = 'zh-CN', current = '', showLocale = 
       <div class="site-footer__links">
         <a href="${OPTIMIZER_URL}" target="_blank" rel="noopener noreferrer">${copy.footer.product}</a>
         ${renderPageLink('/library/', copy.nav.library, current)}
+        ${renderPageLink('/styles/', copy.nav.styles, current)}
+        ${renderPageLink('/skills/', copy.nav.skills, current)}
         ${renderPageLink('/learn/', copy.nav.learn, current)}
         <a href="/#extension">${copy.nav.extension}</a>
         ${renderPageLink('/guide/', copy.nav.guide, current)}

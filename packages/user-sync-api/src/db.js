@@ -11,6 +11,7 @@ import {
   TIER_KEYS,
   getChinaMonthKey,
   getEffectiveTier,
+  isValidTier,
   serializeCreditLedgerRow,
 } from './membership.js';
 import {
@@ -894,6 +895,22 @@ export function openDatabase(dbPath) {
       const normalized = Boolean(enabled);
       stmtUpsertSetting.run('membership_enabled', normalized ? '1' : '0', Date.now());
       return normalized;
+    },
+
+    getXxdMinTier() {
+      const row = stmtGetSetting.get('xxd_min_tier');
+      if (row && isValidTier(row.value)) {
+        return row.value;
+      }
+      return 'free';
+    },
+
+    setXxdMinTier(tier) {
+      if (!isValidTier(tier)) {
+        throw new PayloadError('xxdMinTier 必须为有效的会员等级（free / standard / pro / internal）', 400);
+      }
+      stmtUpsertSetting.run('xxd_min_tier', tier, Date.now());
+      return tier;
     },
 
     getMonthlyCredits() {

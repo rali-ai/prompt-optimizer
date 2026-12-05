@@ -2,7 +2,7 @@
 
 # 创建日志目录与持久化数据目录（确保 user-sync-api 以 node 用户运行可无缝读写）
 mkdir -p /var/log/supervisor
-mkdir -p /data/user-sync && chown -R node:node /data/user-sync 2>/dev/null || true
+mkdir -p /data/user-sync /data/xxd-media && chown -R node:node /data/user-sync /data/xxd-media 2>/dev/null || true
 
 # 处理nginx配置文件中的环境变量
 echo "Processing nginx configuration with environment variables..."

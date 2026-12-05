@@ -29,6 +29,7 @@ import {
   formatAgentExport,
   supportsAgentExport
 } from './agent-export.js'
+import { renderDiscoveryBanner } from './xxd-auth.js'
 
 const PLACEHOLDER = /\{\{\s*([^{}\s]+)\s*\}\}/g
 
@@ -244,6 +245,8 @@ function renderPage() {
           <h1>${copy.heading}</h1>
           <p class="page-lead">${copy.lead}</p>
         </section>
+
+        ${renderDiscoveryBanner(locale, { variant: 'library' })}
 
         <section class="section library" aria-label="${copy.listAria}">
           <div class="library-toolbar">

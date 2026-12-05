@@ -49,7 +49,9 @@ export default defineConfig({
         main: path.resolve(siteDir, 'index.html'),
         library: path.resolve(siteDir, 'library/index.html'),
         learn: path.resolve(siteDir, 'learn/index.html'),
-        guide: path.resolve(siteDir, 'guide/index.html')
+        guide: path.resolve(siteDir, 'guide/index.html'),
+        skills: path.resolve(siteDir, 'skills/index.html'),
+        styles: path.resolve(siteDir, 'styles/index.html')
       }
     }
   }

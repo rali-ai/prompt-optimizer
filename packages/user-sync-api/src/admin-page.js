@@ -48,6 +48,7 @@ export function renderAdminHtml({
   username,
   membershipEnabled,
   monthlyCredits = DEFAULT_MONTHLY_CREDITS,
+  xxdMinTier = 'free',
   emailResetEnabled = false,
   resendKeyHint = '',
   mailFrom = '高词 · GoPrmpt <noreply@goprmpt.com>',
@@ -56,6 +57,15 @@ export function renderAdminHtml({
   const title = '高词 · GoPrmpt 用户与会员管理后台';
   const enabledFlag = Boolean(membershipEnabled);
   const mailEnabledFlag = Boolean(emailResetEnabled);
+  const safeXxdMinTier = Object.prototype.hasOwnProperty.call(TIER_META, xxdMinTier)
+    ? xxdMinTier
+    : 'free';
+  const xxdTierLabels = {
+    free: '所有注册登录会员',
+    standard: '标准会员及以上',
+    pro: '专业会员及以上',
+    internal: '仅内部会员',
+  };
   const scriptNonceAttr = scriptNonce ? ` nonce="${escapeHtml(scriptNonce)}"` : '';
   const credits = {
     free: Number(monthlyCredits?.free ?? DEFAULT_MONTHLY_CREDITS.free),
@@ -554,6 +564,63 @@ export function renderAdminHtml({
         </div>
       </section>
 
+      <section class="card" id="xxdLibraryCard">
+        <div class="card-head" style="margin-bottom:14px;">
+          <div>
+            <div class="switch-eyebrow">商业授权内容库 · XXD-COM-008</div>
+            <h2>小小东商业授权库（XXD-COM-008）</h2>
+            <p class="muted">管理授权 SKILL 与视觉提示词库的最低会员访问门槛及 JSON 批量导入（独立 SQLite 存储，不影响用户登录与积分）。</p>
+          </div>
+          <div class="announcements-head-actions">
+            <span id="xxdAccessBadge" class="badge badge-ok">当前门槛：${escapeHtml(xxdTierLabels[safeXxdMinTier])}</span>
+          </div>
+        </div>
+
+        <div class="grid-3 xxd-stats-row">
+          <div class="stat-card">
+            <div class="stat-label">已收录 SKILL 数</div>
+            <div class="stat-value stat-accent" id="xxdStatSkills">-</div>
+            <div class="stat-sub">商业授权 Agent 技能库</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">已收录视觉提示词数</div>
+            <div class="stat-value stat-accent" id="xxdStatPrompts">-</div>
+            <div class="stat-sub">精选视觉与工作流提示词</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">本地样张图数量</div>
+            <div class="stat-value" id="xxdStatMedia">-</div>
+            <div class="stat-sub">仅限已登录授权会员读取</div>
+          </div>
+        </div>
+
+        <form id="xxdTierForm" class="xxd-tier-row">
+          <label>授权库最低会员等级
+            <select id="xxdMinTierSelect">
+              <option value="free"${safeXxdMinTier === 'free' ? ' selected' : ''}>所有注册登录会员 (free)</option>
+              <option value="standard"${safeXxdMinTier === 'standard' ? ' selected' : ''}>标准会员及以上 (standard)</option>
+              <option value="pro"${safeXxdMinTier === 'pro' ? ' selected' : ''}>专业会员及以上 (pro)</option>
+              <option value="internal"${safeXxdMinTier === 'internal' ? ' selected' : ''}>仅内部会员 (internal)</option>
+            </select>
+          </label>
+          <div class="mail-form-actions">
+            <button id="saveXxdMinTierBtn" class="btn btn-primary" type="submit">保存门槛设置</button>
+          </div>
+        </form>
+
+        <div class="announcement-form-wrap xxd-import-box">
+          <div class="announcement-form-head">
+            <strong>JSON 批量导入</strong>
+            <span class="muted">选择包含 <code>{ prompts, skills, media }</code> 的 JSON 文件；系统将按每批 200 条文本 / 20 张样张图自动分片上传并幂等写入。</span>
+          </div>
+          <div class="xxd-import-controls">
+            <input id="xxdImportFileInput" type="file" accept=".json,application/json" />
+            <button id="xxdImportBtn" class="btn btn-primary" type="button">开始分片导入</button>
+          </div>
+          <div id="xxdImportProgress" class="xxd-import-progress muted" style="display:none"></div>
+        </div>
+      </section>
+
       <section class="stats-grid" aria-label="运营统计概览">
         <div class="stat-card">
           <div class="stat-label">注册用户总数</div>
@@ -724,7 +791,19 @@ export function renderAdminHtml({
       const annCommentsListEl = document.getElementById('annCommentsList');
       const refreshAnnCommentsBtnEl = document.getElementById('refreshAnnCommentsBtn');
       const closeAnnCommentsBtnEl = document.getElementById('closeAnnCommentsBtn');
+      const xxdAccessBadgeEl = document.getElementById('xxdAccessBadge');
+      const xxdStatSkillsEl = document.getElementById('xxdStatSkills');
+      const xxdStatPromptsEl = document.getElementById('xxdStatPrompts');
+      const xxdStatMediaEl = document.getElementById('xxdStatMedia');
+      const xxdTierFormEl = document.getElementById('xxdTierForm');
+      const xxdMinTierSelectEl = document.getElementById('xxdMinTierSelect');
+      const saveXxdMinTierBtnEl = document.getElementById('saveXxdMinTierBtn');
+      const xxdImportFileInputEl = document.getElementById('xxdImportFileInput');
+      const xxdImportBtnEl = document.getElementById('xxdImportBtn');
+      const xxdImportProgressEl = document.getElementById('xxdImportProgress');
 
+      const XXD_TIER_LABELS = ${safeScriptJson(xxdTierLabels)};
+      let currentXxdMinTier = ${safeScriptJson(safeXxdMinTier)};
       let latestTempPassword = '';
       let currentMembershipEnabled = ${safeScriptJson(enabledFlag)};
       let allUsers = [];
@@ -2369,8 +2448,188 @@ export function renderAdminHtml({
         }
       });
 
+      function renderXxdMinTier(tier) {
+        const safeTier = Object.prototype.hasOwnProperty.call(XXD_TIER_LABELS, tier) ? tier : 'free';
+        currentXxdMinTier = safeTier;
+        if (xxdMinTierSelectEl) {
+          xxdMinTierSelectEl.value = safeTier;
+        }
+        if (xxdAccessBadgeEl) {
+          xxdAccessBadgeEl.textContent = '当前门槛：' + XXD_TIER_LABELS[safeTier];
+        }
+      }
+
+      async function loadXxdStats() {
+        try {
+          const res = await fetch('/user-api/admin/xxd/stats', { credentials: 'same-origin' });
+          if (!res.ok) return;
+          const body = await res.json();
+          if (xxdStatSkillsEl) xxdStatSkillsEl.textContent = String(body.skillCount ?? 0);
+          if (xxdStatPromptsEl) xxdStatPromptsEl.textContent = String(body.promptCount ?? 0);
+          if (xxdStatMediaEl) xxdStatMediaEl.textContent = String(body.mediaCount ?? 0);
+          if (body.minTier) renderXxdMinTier(body.minTier);
+        } catch {
+          // ignore transient stats error
+        }
+      }
+
+      function setXxdProgress(text, isError = false) {
+        if (!xxdImportProgressEl) return;
+        xxdImportProgressEl.textContent = text;
+        xxdImportProgressEl.className = isError
+          ? 'xxd-import-progress xxd-import-error'
+          : 'xxd-import-progress muted';
+        xxdImportProgressEl.style.display = 'block';
+      }
+
+      xxdTierFormEl.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nextTier = xxdMinTierSelectEl.value;
+        saveXxdMinTierBtnEl.disabled = true;
+        try {
+          const res = await fetch('/user-api/admin/settings', {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ xxdMinTier: nextTier }),
+          });
+          const body = await res.json();
+          if (!res.ok) {
+            showNotice(body.error || '保存授权库门槛失败', true);
+            return;
+          }
+          renderXxdMinTier(body.xxdMinTier || nextTier);
+          showNotice('已更新小小东授权库最低会员等级：' + (XXD_TIER_LABELS[body.xxdMinTier || nextTier] || nextTier) + '。');
+        } catch (err) {
+          showNotice('网络异常：' + err.message, true);
+        } finally {
+          saveXxdMinTierBtnEl.disabled = false;
+        }
+      });
+
+      xxdImportBtnEl.addEventListener('click', async () => {
+        const file = xxdImportFileInputEl.files && xxdImportFileInputEl.files[0];
+        if (!file) {
+          showNotice('请先选择一个 JSON 批次导入文件', true);
+          return;
+        }
+        xxdImportBtnEl.disabled = true;
+        xxdImportFileInputEl.disabled = true;
+        try {
+          setXxdProgress('正在读取并解析 JSON 文件：' + file.name + ' ...');
+          const rawText = await file.text();
+          let parsed;
+          try {
+            parsed = JSON.parse(rawText);
+          } catch {
+            setXxdProgress('JSON 文件格式无效，无法解析。', true);
+            showNotice('所选文件不是合法的 JSON 格式', true);
+            return;
+          }
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            setXxdProgress('JSON 根节点必须为对象（包含 prompts / skills / media）。', true);
+            showNotice('JSON 根节点必须为对象', true);
+            return;
+          }
+          const mediaList = Array.isArray(parsed.media) ? parsed.media : [];
+          const skillsList = Array.isArray(parsed.skills) ? parsed.skills : [];
+          const promptsList = Array.isArray(parsed.prompts) ? parsed.prompts : [];
+          if (!mediaList.length && !skillsList.length && !promptsList.length) {
+            setXxdProgress('文件中未发现可导入的 skills、prompts 或 media 数据。', true);
+            showNotice('文件中没有可导入的数据', true);
+            return;
+          }
+
+          const chunks = [];
+          const MEDIA_CHUNK_SIZE = 20;
+          const ITEM_CHUNK_SIZE = 200;
+          for (let i = 0; i < mediaList.length; i += MEDIA_CHUNK_SIZE) {
+            const slice = mediaList.slice(i, i + MEDIA_CHUNK_SIZE);
+            chunks.push({
+              label: '样张图 ' + (i + 1) + '-' + (i + slice.length),
+              payload: { media: slice },
+            });
+          }
+          for (let i = 0; i < skillsList.length; i += ITEM_CHUNK_SIZE) {
+            const slice = skillsList.slice(i, i + ITEM_CHUNK_SIZE);
+            chunks.push({
+              label: 'SKILL ' + (i + 1) + '-' + (i + slice.length),
+              payload: { skills: slice },
+            });
+          }
+          for (let i = 0; i < promptsList.length; i += ITEM_CHUNK_SIZE) {
+            const slice = promptsList.slice(i, i + ITEM_CHUNK_SIZE);
+            chunks.push({
+              label: '提示词 ' + (i + 1) + '-' + (i + slice.length),
+              payload: { prompts: slice },
+            });
+          }
+
+          let totalSkillsUpserted = 0;
+          let totalPromptsUpserted = 0;
+          let totalMediaSaved = 0;
+          let latestTotalSkills = 0;
+          let latestTotalPrompts = 0;
+
+          for (let idx = 0; idx < chunks.length; idx += 1) {
+            const chunk = chunks[idx];
+            setXxdProgress(
+              '正在导入第 ' + (idx + 1) + ' / ' + chunks.length + ' 批（' + chunk.label + '）...'
+            );
+            const res = await fetch('/user-api/admin/xxd/import', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(chunk.payload),
+            });
+            const body = await res.json();
+            if (!res.ok) {
+              const errMsg = body.error || ('第 ' + (idx + 1) + ' 批导入失败（HTTP ' + res.status + '）');
+              setXxdProgress('第 ' + (idx + 1) + ' / ' + chunks.length + ' 批失败：' + errMsg, true);
+              showNotice(errMsg, true);
+              await loadXxdStats();
+              return;
+            }
+            totalSkillsUpserted += Number(body.skillsUpserted || 0);
+            totalPromptsUpserted += Number(body.promptsUpserted || 0);
+            totalMediaSaved += Number(body.mediaSaved || 0);
+            latestTotalSkills = Number(body.totalSkills || 0);
+            latestTotalPrompts = Number(body.totalPrompts || 0);
+          }
+
+          const summary =
+            '导入完成：本次写入 SKILL ' +
+            totalSkillsUpserted +
+            ' 条、视觉提示词 ' +
+            totalPromptsUpserted +
+            ' 条、样张图 ' +
+            totalMediaSaved +
+            ' 张（当前库内总计：SKILL ' +
+            latestTotalSkills +
+            ' 条 / 提示词 ' +
+            latestTotalPrompts +
+            ' 条）。';
+          setXxdProgress(summary);
+          xxdImportFileInputEl.value = '';
+          showNotice(summary);
+          await loadXxdStats();
+        } catch (err) {
+          setXxdProgress('导入异常：' + err.message, true);
+          showNotice('导入异常：' + err.message, true);
+        } finally {
+          xxdImportBtnEl.disabled = false;
+          xxdImportFileInputEl.disabled = false;
+        }
+      });
+
       async function refreshAll() {
-        await Promise.all([loadUsers(), loadPlatformModels(), loadModelPresets(), loadAnnouncements()]);
+        await Promise.all([
+          loadUsers(),
+          loadPlatformModels(),
+          loadModelPresets(),
+          loadAnnouncements(),
+          loadXxdStats(),
+        ]);
       }
 
       document.getElementById('refreshBtn').addEventListener('click', refreshAll);
@@ -3001,8 +3260,16 @@ export function renderAdminHtml({
     .mail-guide a { color: var(--accent); font-weight: 500; text-decoration: none; }
     .mail-guide a:hover { text-decoration: underline; }
     .mail-guide code { padding: 1px 5px; border-radius: 5px; background: var(--chrome); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .xxd-stats-row { margin-bottom: 14px; }
+    .xxd-tier-row { display: grid; grid-template-columns: minmax(0, 320px) auto; gap: 12px; align-items: end; margin-bottom: 14px; }
+    .xxd-tier-row label { margin: 0; }
+    .xxd-import-box { margin-bottom: 0; }
+    .xxd-import-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .xxd-import-controls input[type="file"] { flex: 1; min-width: 220px; font-size: 13px; }
+    .xxd-import-progress { margin-top: 10px; font-size: 12px; line-height: 1.5; }
+    .xxd-import-error { color: var(--danger); font-weight: 500; }
     @media (max-width: 900px) {
-      .mail-form-grid { grid-template-columns: 1fr; }
+      .mail-form-grid, .xxd-tier-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
