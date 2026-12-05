@@ -29,7 +29,11 @@ import {
   formatAgentExport,
   supportsAgentExport
 } from './agent-export.js'
-import { renderDiscoveryBanner } from './xxd-auth.js'
+import {
+  renderDiscoveryBanner,
+  subscribeLiveVaultStats,
+  updateDiscoveryBannerStats
+} from './xxd-auth.js'
 
 const PLACEHOLDER = /\{\{\s*([^{}\s]+)\s*\}\}/g
 
@@ -161,6 +165,7 @@ const filledValues = new Map()
 let openEntry = null
 let openedFromList = false
 let selectedExportFormat = AGENT_EXPORT_FORMATS[0].id
+let liveVaultStats = null
 
 const searchIcon = `
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -242,11 +247,14 @@ function renderPage() {
 
       <main class="page">
         <section class="page-head">
-          <h1>${copy.heading}</h1>
+          <div class="xxd-hero__title-row">
+            <h1>${copy.heading}</h1>
+            <span class="pill">${escapeHtml(locale === 'en' ? `${prompts.length} Prompts` : `共收录 ${prompts.length} 条`)}</span>
+          </div>
           <p class="page-lead">${copy.lead}</p>
         </section>
 
-        ${renderDiscoveryBanner(locale, { variant: 'library' })}
+        ${renderDiscoveryBanner(locale, { variant: 'library', stats: liveVaultStats })}
 
         <section class="section library" aria-label="${copy.listAria}">
           <div class="library-toolbar">
@@ -905,3 +913,8 @@ initSiteChrome({
 
 bindGlobalEvents()
 renderAll()
+
+subscribeLiveVaultStats((stats) => {
+  liveVaultStats = stats
+  updateDiscoveryBannerStats(stats, locale)
+})

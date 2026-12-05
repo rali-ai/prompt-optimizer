@@ -207,14 +207,21 @@ test('unauthenticated meta leaks zero content and all member/media routes return
       'authenticated',
       'hasAccess',
       'license',
+      'mediaCount',
       'minTier',
+      'promptCategoryCount',
       'promptCount',
+      'skillCategoryCount',
       'skillCount',
       'user',
     ]);
     assert.deepEqual(meta.license, XXD_LICENSE);
     assert.equal(meta.promptCount, 1);
     assert.equal(meta.skillCount, 1);
+    assert.equal(meta.promptCategoryCount, 1);
+    assert.equal(meta.skillCategoryCount, 1);
+    assert.equal(meta.mediaCount, 2);
+    assert.equal(metaRes.headers.get('cache-control'), 'no-store');
     assert.equal(meta.minTier, 'free');
     assert.equal(meta.authenticated, false);
     assert.equal(meta.hasAccess, false);

@@ -1,5 +1,6 @@
 import './styles.css'
 import './pages.css'
+import { libraryStats } from 'virtual:library/stats'
 import { OPTIMIZER_URL, initSiteChrome, renderSiteFooter, renderSiteHeader, siteBackground } from './shell.js'
 import { escapeHtml } from './html.js'
 import {
@@ -45,8 +46,8 @@ const copyByLocale = {
     heading: '视觉提示词库',
     lead: '面向 AI 图像与视觉设计的高密度提示词精选，支持按画幅比例与视觉风格检索、多图样张对比及一键导出。',
     gateDesc: '登录高词会员账号即可浏览全部精选视觉提示词、样图画廊与完整提示词正文。',
-    crossLibrary: '163 条通用词库 →',
-    crossSkills: 'SKILL 技能库 →',
+    crossLibrary: `${libraryStats.promptCount} 条通用词库 →`,
+    crossSkills: (n) => (n > 0 ? `${n} 个 SKILL 技能 →` : 'SKILL 技能库 →'),
     totalBadge: (n) => `共收录 ${n} 套视觉提示词`,
     searchPlaceholder: '搜索风格标题、视觉标签或关键词',
     searchAria: '搜索视觉提示词',
@@ -97,8 +98,8 @@ const copyByLocale = {
     heading: 'Visual Prompts',
     lead: 'Curated visual design & AI image prompts with multi-image sample galleries, aspect-ratio filtering, one-click copy, and Markdown export.',
     gateDesc: 'Sign in with your GoPrmpt member account to browse all curated visual style prompts and sample galleries.',
-    crossLibrary: '163 General Prompts →',
-    crossSkills: 'Skills Library →',
+    crossLibrary: `${libraryStats.promptCount} General Prompts →`,
+    crossSkills: (n) => (n > 0 ? `${n} Agent Skills →` : 'Skills Library →'),
     totalBadge: (n) => `${n} Visual Prompts`,
     searchPlaceholder: 'Search style title, tags, or keywords',
     searchAria: 'Search visual prompts',
@@ -344,6 +345,10 @@ function renderStylesListArea() {
   if (heroTotal && totalCount > 0) {
     heroTotal.textContent = copy.totalBadge(totalCount)
     heroTotal.hidden = false
+  }
+  const skillsLink = document.querySelector('[data-styles-cross-skills]')
+  if (skillsLink) {
+    skillsLink.textContent = copy.crossSkills(meta?.skillCount || 0)
   }
 
   document.querySelectorAll('[data-style-ratio]').forEach((btn) => {
@@ -646,7 +651,7 @@ function renderChannelMain() {
         </div>
         <div class="xxd-hero__links">
           <a class="button" href="/library/">${escapeHtml(copy.crossLibrary)}</a>
-          <a class="button" href="/skills/">${escapeHtml(copy.crossSkills)}</a>
+          <a class="button" href="/skills/" data-styles-cross-skills>${escapeHtml(copy.crossSkills(meta?.skillCount || 0))}</a>
         </div>
       </div>
     </section>
@@ -769,6 +774,9 @@ async function loadStylesList() {
       pageSize: Number(data?.pageSize) || PROMPTS_PAGE_SIZE,
       totalPages: Math.max(1, Number(data?.totalPages) || 1),
       categories
+    }
+    if (!state.q && !state.category && state.ratio === 'all' && meta) {
+      meta = { ...meta, promptCount: listData.total }
     }
     listLoading = false
     renderStylesListArea()
@@ -1218,3 +1226,30 @@ initSiteChrome({
 bindGlobalEvents()
 renderShell()
 void loadMetaAndData()
+
+let lastMetaRefreshAt = Date.now()
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return
+  if (Date.now() - lastMetaRefreshAt < 15_000) return
+  lastMetaRefreshAt = Date.now()
+  fetchXxdMeta()
+    .then((fresh) => {
+      if (!fresh) return
+      const prevPromptCount = meta?.promptCount ?? 0
+      const prevSkillCount = meta?.skillCount ?? 0
+      const prevAccess = Boolean(meta?.hasAccess)
+      meta = fresh
+      if (fresh.hasAccess !== prevAccess) {
+        renderChannelMain()
+        if (fresh.hasAccess) void loadStylesList()
+        return
+      }
+      if (fresh.promptCount !== prevPromptCount || fresh.skillCount !== prevSkillCount) {
+        renderStylesListArea()
+        if (fresh.hasAccess && fresh.promptCount !== prevPromptCount) {
+          void loadStylesList()
+        }
+      }
+    })
+    .catch(() => {})
+})

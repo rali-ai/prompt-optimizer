@@ -1,9 +1,20 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import fs from 'node:fs'
 import { resolve } from 'path'
 import path from 'path'
 import { DEFAULT_VITE_ENV } from '../core/src/utils/default-env'
 import { createPwaPlugin } from './pwa.config'
+
+function readLibraryCount(monorepoRoot: string, filename: string, fallback: number): number {
+  try {
+    const raw = fs.readFileSync(resolve(monorepoRoot, 'library', filename), 'utf8')
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.length : fallback
+  } catch {
+    return fallback
+  }
+}
 
 const SAFE_PUBLIC_ENV_KEYS = new Set<string>([
   ...Object.keys(DEFAULT_VITE_ENV),
@@ -72,6 +83,8 @@ export default defineConfig(({ mode }) => {
       }
     },
     define: {
+      __GOPRMPT_PROMPT_COUNT__: JSON.stringify(readLibraryCount(monorepoRoot, 'prompts.json', 163)),
+      __GOPRMPT_LESSON_COUNT__: JSON.stringify(readLibraryCount(monorepoRoot, 'learn.json', 27)),
       'process.env': {
         NODE_ENV: JSON.stringify(process.env.NODE_ENV || 'development'),
         ...processEnv,

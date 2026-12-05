@@ -80,8 +80,13 @@ const AUTH_COPY = {
       '高词会员可直达精选视觉提示词库与 Agent SKILL 技能库，支持检索筛选、高清样图预览与一键复制下载。',
     discoveryStylesTitle: '视觉提示词库',
     discoveryStylesDesc: '多画幅样图预览、按分类/比例检索、一键复制与 Markdown 导出',
+    discoveryStylesTag: (count) => (count > 0 ? `STYLE PROMPTS · ${count} 套` : 'STYLE PROMPTS'),
+    discoveryStylesBtn: (count) => (count > 0 ? `视觉提示词库 (${count}) →` : '视觉提示词库 →'),
     discoverySkillsTitle: 'SKILL 技能库',
     discoverySkillsDesc: '在线查阅说明、一键复制与直接下载 SKILL.md',
+    discoverySkillsTag: (count) => (count > 0 ? `AGENT SKILLS · ${count} 个` : 'AGENT SKILLS'),
+    discoverySkillsBtn: (count) => (count > 0 ? `SKILL 技能库 (${count}) →` : 'SKILL 技能库 →'),
+    discoveryStatsPill: (prompts, skills) => `实时收录 ${prompts} 套视觉提示词 · ${skills} 个 SKILL`,
     discoveryEnter: '进入专区 →'
   },
   en: {
@@ -125,8 +130,13 @@ const AUTH_COPY = {
       'GoPrmpt members unlock curated visual style prompts with gallery previews and ready-to-use SKILL.md packages.',
     discoveryStylesTitle: 'Visual Prompts',
     discoveryStylesDesc: 'Gallery previews, aspect-ratio filtering, one-click copy & Markdown export',
+    discoveryStylesTag: (count) => (count > 0 ? `STYLE PROMPTS · ${count}` : 'STYLE PROMPTS'),
+    discoveryStylesBtn: (count) => (count > 0 ? `Visual Prompts (${count}) →` : 'Visual Prompts →'),
     discoverySkillsTitle: 'Skills Library',
     discoverySkillsDesc: 'Browse docs online, copy content, and download SKILL.md directly',
+    discoverySkillsTag: (count) => (count > 0 ? `AGENT SKILLS · ${count}` : 'AGENT SKILLS'),
+    discoverySkillsBtn: (count) => (count > 0 ? `Skills (${count}) →` : 'Skills Library →'),
+    discoveryStatsPill: (prompts, skills) => `Live: ${prompts} visual prompts · ${skills} skills`,
     discoveryEnter: 'Explore →'
   }
 }
@@ -633,8 +643,11 @@ export function renderMemberGate({
   `.trim()
 }
 
-export function renderDiscoveryBanner(locale = 'zh-CN', { variant = 'home' } = {}) {
+export function renderDiscoveryBanner(locale = 'zh-CN', { variant = 'home', stats = null } = {}) {
   const copy = authCopy(locale)
+  const promptCount = Number(stats?.promptCount) > 0 ? Math.floor(Number(stats.promptCount)) : 0
+  const skillCount = Number(stats?.skillCount) > 0 ? Math.floor(Number(stats.skillCount)) : 0
+  const hasCounts = promptCount > 0 || skillCount > 0
 
   if (variant === 'library') {
     return `
@@ -642,13 +655,16 @@ export function renderDiscoveryBanner(locale = 'zh-CN', { variant = 'home' } = {
         <div class="xxd-discovery-strip__copy">
           <div class="xxd-discovery-strip__badges">
             <span class="pill">${escapeHtml(copy.discoveryBadge)}</span>
+            <span class="pill pill--quiet" data-discovery-live-summary${hasCounts ? '' : ' hidden'}>${
+              hasCounts ? escapeHtml(copy.discoveryStatsPill(promptCount, skillCount)) : ''
+            }</span>
           </div>
           <strong>${escapeHtml(copy.discoveryTitle)}</strong>
           <p>${escapeHtml(copy.discoveryBody)}</p>
         </div>
         <div class="xxd-discovery-strip__actions">
-          <a class="button button--primary" href="/styles/">${escapeHtml(copy.discoveryStylesTitle)} →</a>
-          <a class="button" href="/skills/">${escapeHtml(copy.discoverySkillsTitle)} →</a>
+          <a class="button button--primary" href="/styles/" data-discovery-styles-btn>${escapeHtml(copy.discoveryStylesBtn(promptCount))}</a>
+          <a class="button" href="/skills/" data-discovery-skills-btn>${escapeHtml(copy.discoverySkillsBtn(skillCount))}</a>
         </div>
       </aside>
     `.trim()
@@ -666,13 +682,13 @@ export function renderDiscoveryBanner(locale = 'zh-CN', { variant = 'home' } = {
         </div>
         <div class="xxd-home-discovery__cards">
           <a class="xxd-channel-card" href="/styles/">
-            <span class="xxd-channel-card__tag">STYLE PROMPTS</span>
+            <span class="xxd-channel-card__tag" data-discovery-styles-tag>${escapeHtml(copy.discoveryStylesTag(promptCount))}</span>
             <h3>${escapeHtml(copy.discoveryStylesTitle)}</h3>
             <p>${escapeHtml(copy.discoveryStylesDesc)}</p>
             <span class="text-link">${escapeHtml(copy.discoveryEnter)}</span>
           </a>
           <a class="xxd-channel-card" href="/skills/">
-            <span class="xxd-channel-card__tag">AGENT SKILLS</span>
+            <span class="xxd-channel-card__tag" data-discovery-skills-tag>${escapeHtml(copy.discoverySkillsTag(skillCount))}</span>
             <h3>${escapeHtml(copy.discoverySkillsTitle)}</h3>
             <p>${escapeHtml(copy.discoverySkillsDesc)}</p>
             <span class="text-link">${escapeHtml(copy.discoveryEnter)}</span>
@@ -681,6 +697,33 @@ export function renderDiscoveryBanner(locale = 'zh-CN', { variant = 'home' } = {
       </div>
     </section>
   `.trim()
+}
+
+export function updateDiscoveryBannerStats(stats, locale = 'zh-CN') {
+  if (typeof document === 'undefined' || !stats) return
+  const copy = authCopy(locale)
+  const promptCount = Number(stats.promptCount) > 0 ? Math.floor(Number(stats.promptCount)) : 0
+  const skillCount = Number(stats.skillCount) > 0 ? Math.floor(Number(stats.skillCount)) : 0
+  const hasCounts = promptCount > 0 || skillCount > 0
+
+  document.querySelectorAll('[data-discovery-styles-tag]').forEach((el) => {
+    el.textContent = copy.discoveryStylesTag(promptCount)
+  })
+  document.querySelectorAll('[data-discovery-skills-tag]').forEach((el) => {
+    el.textContent = copy.discoverySkillsTag(skillCount)
+  })
+  document.querySelectorAll('[data-discovery-styles-btn]').forEach((el) => {
+    el.textContent = copy.discoveryStylesBtn(promptCount)
+  })
+  document.querySelectorAll('[data-discovery-skills-btn]').forEach((el) => {
+    el.textContent = copy.discoverySkillsBtn(skillCount)
+  })
+  document.querySelectorAll('[data-discovery-live-summary]').forEach((el) => {
+    if (hasCounts) {
+      el.textContent = copy.discoveryStatsPill(promptCount, skillCount)
+      el.hidden = false
+    }
+  })
 }
 
 export function renderLightboxDialog(locale = 'zh-CN') {
@@ -705,6 +748,7 @@ async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   const init = {
     method,
     credentials: 'include',
+    cache: 'no-store',
     headers,
     signal
   }
@@ -745,10 +789,61 @@ export async function fetchXxdMeta(signal) {
     license: normalizeLicense(data?.license),
     promptCount: Number(data?.promptCount) || 0,
     skillCount: Number(data?.skillCount) || 0,
+    promptCategoryCount: Number(data?.promptCategoryCount) || 0,
+    skillCategoryCount: Number(data?.skillCategoryCount) || 0,
+    mediaCount: Number(data?.mediaCount) || 0,
     minTier: typeof data?.minTier === 'string' ? data.minTier : 'free',
     authenticated: Boolean(data?.authenticated),
     hasAccess: Boolean(data?.hasAccess),
     user: data?.user && typeof data.user === 'object' ? data.user : null
+  }
+}
+
+export function subscribeLiveVaultStats(onStats, { minIntervalMs = 10_000 } = {}) {
+  if (typeof window === 'undefined' || typeof onStats !== 'function') {
+    return { refresh: async () => null, stop: () => {} }
+  }
+
+  let stopped = false
+  let lastFetchedAt = 0
+  let inflight = null
+
+  async function refresh({ force = false } = {}) {
+    if (stopped) return null
+    const now = Date.now()
+    if (!force && inflight) return inflight
+    if (!force && now - lastFetchedAt < minIntervalMs) return null
+
+    inflight = fetchXxdMeta()
+      .then((stats) => {
+        if (stopped) return null
+        lastFetchedAt = Date.now()
+        onStats(stats)
+        return stats
+      })
+      .catch(() => null)
+      .finally(() => {
+        inflight = null
+      })
+
+    return inflight
+  }
+
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      void refresh({ force: false })
+    }
+  }
+
+  document.addEventListener('visibilitychange', handleVisibility)
+  void refresh({ force: true })
+
+  return {
+    refresh,
+    stop() {
+      stopped = true
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
   }
 }
 

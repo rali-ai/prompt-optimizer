@@ -198,6 +198,20 @@ export function createXxdRouteHandler({
     return userRow;
   }
 
+  let cachedMediaCount = null;
+  let cachedMediaCountAt = 0;
+  const MEDIA_COUNT_CACHE_TTL_MS = 2000;
+
+  function getCachedMediaCount() {
+    const now = Date.now();
+    if (cachedMediaCount !== null && now - cachedMediaCountAt < MEDIA_COUNT_CACHE_TTL_MS) {
+      return cachedMediaCount;
+    }
+    cachedMediaCount = countMediaFiles(xxdMediaDir);
+    cachedMediaCountAt = now;
+    return cachedMediaCount;
+  }
+
   return async function handleXxdRequest(req, res, url, pathname, method) {
     if (!pathname.startsWith('/user-api/xxd/') && !pathname.startsWith('/user-api/admin/xxd/')) {
       return false;
@@ -218,6 +232,9 @@ export function createXxdRouteHandler({
         license: XXD_LICENSE,
         promptCount: stats.promptCount,
         skillCount: stats.skillCount,
+        promptCategoryCount: stats.promptCategories.length,
+        skillCategoryCount: stats.skillCategories.length,
+        mediaCount: getCachedMediaCount(),
         minTier,
         authenticated,
         hasAccess,
@@ -421,6 +438,7 @@ export function createXxdRouteHandler({
         for (const item of parsedMedia) {
           writeFileAtomicSync(item.targetPath, item.buffer);
         }
+        cachedMediaCount = null;
       }
 
       const stats = xxdDb.getStats();

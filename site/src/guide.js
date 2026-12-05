@@ -1,12 +1,12 @@
 import './styles.css'
 import './pages.css'
-import { prompts } from 'virtual:library/prompts'
-import { lessons } from 'virtual:library/lessons'
+import { libraryStats } from 'virtual:library/stats'
 import userManualRaw from './guide-docs/user-manual.md?raw'
 import trainingManualRaw from './guide-docs/training-manual.md?raw'
 import { OPTIMIZER_URL, initSiteChrome, renderSiteFooter, renderSiteHeader, siteBackground } from './shell.js'
 import { escapeHtml } from './html.js'
 import { renderGuideDocument } from './guide-markdown.js'
+import { subscribeLiveVaultStats } from './xxd-auth.js'
 import {
   applyDocumentMeta,
   getInitialLocale,
@@ -47,14 +47,14 @@ const copyByLocale = {
     metaDescription: '高词（GoPrmpt）完整使用手册与 90 分钟实战培训手册，配真实界面截图与可复制案例，普通用户 5 分钟即可上手。',
     eyebrow: '在线手册 · 配图版',
     heading: '使用与培训手册',
-    lead: `不需要懂技术术语，照着步骤和真实截图就能快速上手高词全屏工作台、${prompts.length} 条提示词库、${lessons.length} 节教程与浏览器右侧栏插件。`,
+    lead: `不需要懂技术术语，照着步骤和真实截图就能快速上手高词全屏工作台、${libraryStats.promptCount} 条通用词库、精选视觉提示词与 SKILL 技能库、${libraryStats.lessonCount} 节教程与浏览器右侧栏插件。`,
     docSwitchAria: '切换手册版本',
     tocTitle: '本页目录',
     tocMobileSummary: '展开本页目录',
     printBtn: '打印 / 存为 PDF',
     openWorkbench: '打开全屏工作台',
     downloadExt: '下载浏览器插件',
-    browseLibrary: `浏览 ${prompts.length} 条词库`,
+    browseLibrary: `浏览 ${libraryStats.promptCount} 条词库`,
     copy: '复制示例',
     copied: '已复制',
     copyFailed: '复制失败',
@@ -70,14 +70,14 @@ const copyByLocale = {
     metaDescription: 'Illustrated GoPrmpt user manual and 90-minute hands-on training handbook with real screenshots and copyable examples.',
     eyebrow: 'Illustrated Online Guide',
     heading: 'User & Training Guide',
-    lead: `Step-by-step illustrated walkthroughs for the GoPrmpt workbench, ${prompts.length}-prompt library, ${lessons.length} lessons, browser side-panel extension, and cloud sync.`,
+    lead: `Step-by-step illustrated walkthroughs for the GoPrmpt workbench, ${libraryStats.promptCount}-prompt library, curated visual prompts & skills, ${libraryStats.lessonCount} lessons, browser side-panel extension, and cloud sync.`,
     docSwitchAria: 'Switch handbook',
     tocTitle: 'On this page',
     tocMobileSummary: 'Table of contents',
     printBtn: 'Print / Save PDF',
     openWorkbench: 'Open Workbench',
     downloadExt: 'Download Extension',
-    browseLibrary: `Browse ${prompts.length} Prompts`,
+    browseLibrary: `Browse ${libraryStats.promptCount} Prompts`,
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Copy failed',
@@ -94,6 +94,24 @@ let locale = getInitialLocale()
 let activeDocId = parseDocFromSearch(window.location.search)
 let activeCopyBlocks = []
 let headingObserver = null
+let liveVaultStats = null
+
+function interpolateGuideStats(rawMarkdown) {
+  const styleCount = Number(liveVaultStats?.promptCount) || 0
+  const skillCount = Number(liveVaultStats?.skillCount) || 0
+  const vaultSummary =
+    styleCount > 0 || skillCount > 0
+      ? `、${styleCount} 套视觉提示词、${skillCount} 个 Agent SKILL`
+      : '、精选视觉提示词与 Agent SKILL'
+  return String(rawMarkdown ?? '')
+    .replace(/\{\{PROMPT_COUNT\}\}/g, String(libraryStats.promptCount))
+    .replace(/\{\{LESSON_COUNT\}\}/g, String(libraryStats.lessonCount))
+    .replace(/\{\{COURSE_COUNT\}\}/g, String(libraryStats.courseLessonCount))
+    .replace(/\{\{PATTERN_COUNT\}\}/g, String(libraryStats.patternLessonCount))
+    .replace(/\{\{TEXT_CATEGORY_COUNT\}\}/g, String(libraryStats.textCategoryCount))
+    .replace(/\{\{IMAGE_CATEGORY_COUNT\}\}/g, String(libraryStats.imageCategoryCount))
+    .replace(/\{\{VAULT_SUMMARY\}\}/g, vaultSummary)
+}
 
 function parseDocFromSearch(search) {
   const params = new URLSearchParams(search)
@@ -166,7 +184,7 @@ function renderMain({ scrollTop = false } = {}) {
   const copy = currentCopy()
   const doc = DOC_BY_ID.get(activeDocId) ?? DOCS[0]
   const otherDoc = DOCS.find((item) => item.id !== doc.id) ?? DOCS[0]
-  const parsed = renderGuideDocument(doc.raw, {
+  const parsed = renderGuideDocument(interpolateGuideStats(doc.raw), {
     imageBaseUrl: '/images/guide',
     copyLabel: copy.copy,
     zoomLabel: copy.zoomLabel
@@ -385,3 +403,12 @@ window.addEventListener('popstate', () => {
 })
 
 renderShell()
+
+subscribeLiveVaultStats((stats) => {
+  const prevStyle = liveVaultStats?.promptCount || 0
+  const prevSkill = liveVaultStats?.skillCount || 0
+  liveVaultStats = stats
+  if (stats.promptCount !== prevStyle || stats.skillCount !== prevSkill) {
+    renderMain({ scrollTop: false })
+  }
+})

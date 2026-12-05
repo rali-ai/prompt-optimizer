@@ -89,11 +89,19 @@
                 </a>
                 <a class="gp-top-pill" href="https://goprmpt.com/styles/" target="_blank" rel="noopener noreferrer">
                   <NIcon :size="14"><Palette :stroke-width="1.75" /></NIcon>
-                  <span>{{ isEn ? 'Visual Prompts' : '视觉提示词' }}</span>
+                  <span>{{
+                    liveStyleCount > 0
+                      ? (isEn ? `${liveStyleCount} Visuals` : `${liveStyleCount} 套视觉`)
+                      : (isEn ? 'Visual Prompts' : '视觉提示词')
+                  }}</span>
                 </a>
                 <a class="gp-top-pill" href="https://goprmpt.com/skills/" target="_blank" rel="noopener noreferrer">
                   <NIcon :size="14"><Blocks :stroke-width="1.75" /></NIcon>
-                  <span>{{ isEn ? 'Skills' : 'SKILL 技能库' }}</span>
+                  <span>{{
+                    liveSkillCount > 0
+                      ? (isEn ? `${liveSkillCount} Skills` : `${liveSkillCount} 个 SKILL`)
+                      : (isEn ? 'Skills' : 'SKILL 技能库')
+                  }}</span>
                 </a>
                 <a class="gp-top-pill" href="https://goprmpt.com/learn/" target="_blank" rel="noopener noreferrer">
                   <NIcon :size="14"><GraduationCap :stroke-width="1.75" /></NIcon>
@@ -125,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { NLayout, NLayoutHeader, NLayoutContent, NText, NIcon } from 'naive-ui'
@@ -154,6 +162,35 @@ const locale = computed(() => i18n.global.locale.value)
 const isEn = computed(() => String(locale.value).startsWith('en'))
 const promptCount = typeof __GOPRMPT_PROMPT_COUNT__ === 'number' ? __GOPRMPT_PROMPT_COUNT__ : 163
 const lessonCount = typeof __GOPRMPT_LESSON_COUNT__ === 'number' ? __GOPRMPT_LESSON_COUNT__ : 27
+const liveStyleCount = ref(0)
+const liveSkillCount = ref(0)
+let lastStatsFetchAt = 0
+
+async function refreshLiveVaultCounts() {
+  if (typeof window === 'undefined' || !window.location.protocol.startsWith('http')) return
+  const now = Date.now()
+  if (now - lastStatsFetchAt < 15_000) return
+  lastStatsFetchAt = now
+  try {
+    const res = await fetch('/user-api/xxd/meta', { cache: 'no-store', credentials: 'same-origin' })
+    if (!res.ok) return
+    const data = await res.json()
+    if (Number.isFinite(Number(data?.promptCount))) {
+      liveStyleCount.value = Math.max(0, Math.floor(Number(data.promptCount)))
+    }
+    if (Number.isFinite(Number(data?.skillCount))) {
+      liveSkillCount.value = Math.max(0, Math.floor(Number(data.skillCount)))
+    }
+  } catch {
+    // Keep neutral labels when offline or unreachable
+  }
+}
+
+const handleVisibilityRefresh = () => {
+  if (document.visibilityState === 'visible') {
+    void refreshLiveVaultCounts()
+  }
+}
 
 const SIDEBAR_KEY = 'goprmpt-sidebar-collapsed'
 const sidebarCollapsed = ref(false)
@@ -164,6 +201,12 @@ onMounted(() => {
   } catch {
     sidebarCollapsed.value = false
   }
+  void refreshLiveVaultCounts()
+  document.addEventListener('visibilitychange', handleVisibilityRefresh)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityRefresh)
 })
 
 const toggleSidebar = () => {

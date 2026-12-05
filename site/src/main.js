@@ -3,7 +3,11 @@ import { categories, prompts } from 'virtual:library/prompts'
 import { lessons } from 'virtual:library/lessons'
 import { OPTIMIZER_URL, initSiteChrome, renderSiteFooter, renderSiteHeader, siteBackground } from './shell.js'
 import { escapeHtml } from './html.js'
-import { renderDiscoveryBanner } from './xxd-auth.js'
+import {
+  renderDiscoveryBanner,
+  subscribeLiveVaultStats,
+  updateDiscoveryBannerStats
+} from './xxd-auth.js'
 
 const EXTENSION_VERSION = '2.16.0'
 const EXTENSION_DOWNLOAD_FILENAME = `goprmpt-extension-${EXTENSION_VERSION}.zip`
@@ -122,8 +126,10 @@ function pickPromptsForFilter(filterKey) {
 const translations = {
   'zh-CN': {
     title: '高词 · GoPrmpt',
-    description: `高词（GoPrmpt）：把模糊想法变成稳定好用的 AI 指令。全屏提示词优化工作台、${prompts.length} 条中英双语提示词库与 ${lessons.length} 节系统教程。`,
-    badge: `${prompts.length} 条中英双语提示词 · ${lessons.length} 节系统教程 · 暖玉翡翠工作台`,
+    description: `高词（GoPrmpt）：把模糊想法变成稳定好用的 AI 指令。全屏提示词优化工作台、${prompts.length} 条中英双语提示词库、视觉提示词与 SKILL 技能库及 ${lessons.length} 节系统教程。`,
+    badgeStatic: `${prompts.length} 条通用提示词 · ${lessons.length} 节系统教程 · 实时更新`,
+    badgeLive: (totalPrompts, skills) =>
+      `共 ${totalPrompts} 条提示词 · ${skills} 个 SKILL · ${lessons.length} 节教程`,
     heroTitleBefore: '把模糊的想法，变成',
     heroTitleHighlight: '稳定好用的 AI 指令',
     heroLead:
@@ -137,28 +143,49 @@ const translations = {
     demoAfterTag: '改写后（已补全角色 · 骨架结构 · 防编造约束）',
     demoFootHint: '支持文本、多轮上下文与 AI 图像提示词',
     demoCta: '去工作台亲自试一试 →',
-    metrics: [
-      {
-        value: String(prompts.length),
-        label: '条中英双语提示词',
-        sub: `用户 ${userPromptCount} · 系统 ${systemPromptCount} · 图像 ${imagePromptCount}`
-      },
-      {
-        value: String(categories.length),
-        label: '大高频业务分类',
-        sub: `文本 ${textCategoryCount} 类 + 视觉绘图 ${imageCategoryCount} 类`
-      },
-      {
-        value: String(lessons.length),
-        label: '节系统课程与写法',
-        sub: `${courseLessons.length} 节入门课 + ${patternLessons.length} 节进阶写法`
-      },
-      {
-        value: '3 端',
-        label: '全场景随时可用',
-        sub: '网页工作台 · 浏览器插件 · 微信小程序'
-      }
-    ],
+    buildMetrics: (live) => {
+      const styleCount = Number(live?.promptCount) || 0
+      const skillCount = Number(live?.skillCount) || 0
+      const styleCatCount = Number(live?.promptCategoryCount) || 0
+      const skillCatCount = Number(live?.skillCategoryCount) || 0
+      const mediaCount = Number(live?.mediaCount) || 0
+      return [
+        {
+          id: 'general-prompts',
+          href: '/library/',
+          value: String(prompts.length),
+          label: '条通用双语提示词',
+          sub: `用户 ${userPromptCount} · 系统 ${systemPromptCount} · 图像 ${imagePromptCount} · ${categories.length} 大分类`
+        },
+        {
+          id: 'visual-prompts',
+          href: '/styles/',
+          value: styleCount > 0 ? String(styleCount) : '…',
+          label: '套精选视觉提示词',
+          sub:
+            styleCount > 0
+              ? `${styleCatCount > 0 ? `${styleCatCount} 个视觉分类` : '多维视觉风格'}${mediaCount > 0 ? ` · ${mediaCount} 张高清样图` : ''}`
+              : '正在实时同步最新收录数…'
+        },
+        {
+          id: 'agent-skills',
+          href: '/skills/',
+          value: skillCount > 0 ? String(skillCount) : '…',
+          label: '个 Agent SKILL 技能',
+          sub:
+            skillCount > 0
+              ? `${skillCatCount > 0 ? `${skillCatCount} 大领域 · ` : ''}在线查阅与下载 SKILL.md`
+              : '正在实时同步最新收录数…'
+        },
+        {
+          id: 'lessons',
+          href: '/learn/',
+          value: String(lessons.length),
+          label: '节系统课程与写法',
+          sub: `${courseLessons.length} 节入门课 + ${patternLessons.length} 节进阶写法`
+        }
+      ]
+    },
     workflowEyebrow: '工作流',
     workflowTitle: '四步把提示词打磨到稳定可用',
     workflowNote: '支持基础优化、多轮上下文、AI 图像与多模型竞技场对比',
@@ -266,8 +293,10 @@ const translations = {
   en: {
     title: 'GoPrmpt · 高词',
     description:
-      `GoPrmpt: Turn rough ideas into reliable AI prompts. Full-screen prompt workbench, ${prompts.length} bilingual prompts, and ${lessons.length} hands-on lessons.`,
-    badge: `${prompts.length} Bilingual Prompts · ${lessons.length} Structured Lessons · Precision Workbench`,
+      `GoPrmpt: Turn rough ideas into reliable AI prompts. Full-screen prompt workbench, ${prompts.length} bilingual prompts, curated visual prompts, Agent Skills, and ${lessons.length} hands-on lessons.`,
+    badgeStatic: `${prompts.length} Bilingual Prompts · ${lessons.length} Structured Lessons · Live Catalog`,
+    badgeLive: (totalPrompts, skills) =>
+      `${totalPrompts} Prompts · ${skills} Agent Skills · ${lessons.length} Lessons`,
     heroTitleBefore: 'Turn rough ideas into ',
     heroTitleHighlight: 'reliable AI prompts',
     heroLead:
@@ -281,28 +310,49 @@ const translations = {
     demoAfterTag: 'After (role · structure · anti-hallucination guardrails)',
     demoFootHint: 'Supports text, multi-turn context & AI image prompts',
     demoCta: 'Try it in the Workbench →',
-    metrics: [
-      {
-        value: String(prompts.length),
-        label: 'Bilingual Prompts',
-        sub: `User ${userPromptCount} · System ${systemPromptCount} · Image ${imagePromptCount}`
-      },
-      {
-        value: String(categories.length),
-        label: 'Focused Categories',
-        sub: `${textCategoryCount} text + ${imageCategoryCount} visual design`
-      },
-      {
-        value: String(lessons.length),
-        label: 'Courses & Patterns',
-        sub: `${courseLessons.length} starter lessons + ${patternLessons.length} patterns`
-      },
-      {
-        value: '3x',
-        label: 'Multi-Surface Access',
-        sub: 'Web Studio · Browser Extension · Mini-Program'
-      }
-    ],
+    buildMetrics: (live) => {
+      const styleCount = Number(live?.promptCount) || 0
+      const skillCount = Number(live?.skillCount) || 0
+      const styleCatCount = Number(live?.promptCategoryCount) || 0
+      const skillCatCount = Number(live?.skillCategoryCount) || 0
+      const mediaCount = Number(live?.mediaCount) || 0
+      return [
+        {
+          id: 'general-prompts',
+          href: '/library/',
+          value: String(prompts.length),
+          label: 'Bilingual Prompts',
+          sub: `User ${userPromptCount} · System ${systemPromptCount} · Image ${imagePromptCount} · ${categories.length} Categories`
+        },
+        {
+          id: 'visual-prompts',
+          href: '/styles/',
+          value: styleCount > 0 ? String(styleCount) : '…',
+          label: 'Visual Style Prompts',
+          sub:
+            styleCount > 0
+              ? `${styleCatCount > 0 ? `${styleCatCount} categories` : 'Curated visual styles'}${mediaCount > 0 ? ` · ${mediaCount} sample images` : ''}`
+              : 'Syncing live catalog counts…'
+        },
+        {
+          id: 'agent-skills',
+          href: '/skills/',
+          value: skillCount > 0 ? String(skillCount) : '…',
+          label: 'Agent SKILL Packages',
+          sub:
+            skillCount > 0
+              ? `${skillCatCount > 0 ? `${skillCatCount} domains · ` : ''}Preview & download SKILL.md`
+              : 'Syncing live catalog counts…'
+        },
+        {
+          id: 'lessons',
+          href: '/learn/',
+          value: String(lessons.length),
+          label: 'Courses & Patterns',
+          sub: `${courseLessons.length} starter lessons + ${patternLessons.length} patterns`
+        }
+      ]
+    },
     workflowEyebrow: 'Workflow',
     workflowTitle: 'Four steps from rough thought to reliable prompt',
     workflowNote: 'Text rewriting, multi-turn context, AI visuals & multi-model Arena',
@@ -411,6 +461,33 @@ const translations = {
 
 let activeHeroKey = 'weekly'
 let activeFilterKey = 'all'
+let liveVaultStats = null
+
+function getHeroBadgeText(copy, stats) {
+  const styleCount = Number(stats?.promptCount) || 0
+  const skillCount = Number(stats?.skillCount) || 0
+  if (styleCount > 0 || skillCount > 0) {
+    return copy.badgeLive(prompts.length + styleCount, skillCount)
+  }
+  return copy.badgeStatic
+}
+
+function hydrateHomeLiveStats(locale) {
+  if (!liveVaultStats) return
+  const copy = translations[locale] ?? translations['zh-CN']
+  const badgeEl = document.querySelector('[data-home-live-badge]')
+  if (badgeEl) {
+    badgeEl.textContent = getHeroBadgeText(copy, liveVaultStats)
+  }
+  const metrics = copy.buildMetrics(liveVaultStats)
+  for (const m of metrics) {
+    const valEl = document.querySelector(`[data-metric-value="${m.id}"]`)
+    if (valEl) valEl.textContent = m.value
+    const subEl = document.querySelector(`[data-metric-sub="${m.id}"]`)
+    if (subEl) subEl.textContent = m.sub
+  }
+  updateDiscoveryBannerStats(liveVaultStats, locale)
+}
 
 function renderFeaturedCardsHtml(locale, filterKey) {
   const copy = translations[locale] ?? translations['zh-CN']
@@ -480,7 +557,7 @@ function renderApp(locale, { preserveFocus = false } = {}) {
           <div class="home-hero__copy">
             <div class="home-badge">
               <span class="home-badge__dot" aria-hidden="true"></span>
-              <span>${escapeHtml(copy.badge)}</span>
+              <span data-home-live-badge>${escapeHtml(getHeroBadgeText(copy, liveVaultStats))}</span>
             </div>
             <h1 class="home-hero__title">
               ${escapeHtml(copy.heroTitleBefore)}<span class="gradient-text">${escapeHtml(copy.heroTitleHighlight)}</span>
@@ -532,14 +609,15 @@ function renderApp(locale, { preserveFocus = false } = {}) {
 
         <!-- 2. Live Data Metrics Strip -->
         <section class="metrics-grid" aria-label="Platform metrics">
-          ${copy.metrics
+          ${copy
+            .buildMetrics(liveVaultStats)
             .map(
               (m) => `
-                <div class="glass-card metric-card">
-                  <span class="metric-card__value">${escapeHtml(m.value)}</span>
+                <a class="glass-card metric-card" href="${escapeHtml(m.href)}" data-metric-card="${escapeHtml(m.id)}">
+                  <span class="metric-card__value" data-metric-value="${escapeHtml(m.id)}">${escapeHtml(m.value)}</span>
                   <span class="metric-card__label">${escapeHtml(m.label)}</span>
-                  <span class="metric-card__sub">${escapeHtml(m.sub)}</span>
-                </div>
+                  <span class="metric-card__sub" data-metric-sub="${escapeHtml(m.id)}">${escapeHtml(m.sub)}</span>
+                </a>
               `
             )
             .join('')}
@@ -598,7 +676,7 @@ function renderApp(locale, { preserveFocus = false } = {}) {
         </section>
 
         <!-- 4.5 Member-Exclusive Visual Prompts & Skills Discovery -->
-        ${renderDiscoveryBanner(locale, { variant: 'home' })}
+        ${renderDiscoveryBanner(locale, { variant: 'home', stats: liveVaultStats })}
 
         <!-- 5. Academy Dual-Track Preview -->
         <section class="section--plain" id="academy">
@@ -761,3 +839,8 @@ initSiteChrome({
 })
 
 renderApp(currentLocale)
+
+subscribeLiveVaultStats((stats) => {
+  liveVaultStats = stats
+  hydrateHomeLiveStats(currentLocale)
+})

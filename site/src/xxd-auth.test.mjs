@@ -234,13 +234,24 @@ test('navigation shell and discovery banners link cleanly to /styles/ and /skill
   assert.ok(footerEn.includes('<a href="/styles/" aria-current="page">Visual Prompts</a>'))
   assert.ok(footerEn.includes('<a href="/skills/">Skills</a>'))
 
-  const homeBanner = renderDiscoveryBanner('zh-CN', { variant: 'home' })
+  const homeBanner = renderDiscoveryBanner('zh-CN', {
+    variant: 'home',
+    stats: { promptCount: 790, skillCount: 395 }
+  })
   assert.equal(/小小东|XXD-COM|商业授权/i.test(homeBanner), false)
+  assert.ok(homeBanner.includes('STYLE PROMPTS · 790 套'))
+  assert.ok(homeBanner.includes('AGENT SKILLS · 395 个'))
   assert.ok(homeBanner.includes('href="/styles/"'))
   assert.ok(homeBanner.includes('href="/skills/"'))
 
-  const libBanner = renderDiscoveryBanner('en', { variant: 'library' })
+  const libBanner = renderDiscoveryBanner('en', {
+    variant: 'library',
+    stats: { promptCount: 790, skillCount: 395 }
+  })
   assert.equal(/小小东|XXD-COM|Commercially Licensed/i.test(libBanner), false)
+  assert.ok(libBanner.includes('Live: 790 visual prompts · 395 skills'))
+  assert.ok(libBanner.includes('Visual Prompts (790) →'))
+  assert.ok(libBanner.includes('Skills (395) →'))
   assert.ok(libBanner.includes('href="/styles/"'))
   assert.ok(libBanner.includes('href="/skills/"'))
 })
