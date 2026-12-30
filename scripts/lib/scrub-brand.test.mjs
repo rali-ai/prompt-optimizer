@@ -17,6 +17,9 @@ import { scrubDatabase } from '../scrub-xxd-branding.mjs';
 
 test('cleanBrandSlug normalizes panel, shop, color, and named slugs cleanly', () => {
   assert.equal(cleanBrandSlug('xxd-panel-001'), 'panel-001');
+  assert.equal(cleanBrandSlug('xxd-panel-all'), 'panel-router');
+  assert.equal(cleanBrandSlug('xxd-chrome-publish'), 'chrome-publish');
+  assert.equal(cleanBrandSlug('xxd-image-link-sorter'), 'image-link-sorter');
   assert.equal(cleanBrandSlug('xxd-shop-010'), 'shop-010');
   assert.equal(cleanBrandSlug('xiaoxiaodong-vps'), 'vps-deploy-guide');
   assert.equal(cleanBrandSlug('xxd-notify'), 'bark-notify');

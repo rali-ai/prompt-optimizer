@@ -4,6 +4,9 @@ const EXPLICIT_SLUG_MAP = Object.freeze({
   'xxd-pstack': 'pstack-guide',
   'xxd-strip-ai-meta': 'strip-ai-meta',
   'xxd-ui-kit': 'ui-kit',
+  'xxd-panel-all': 'panel-router',
+  'xxd-chrome-publish': 'chrome-publish',
+  'xxd-image-link-sorter': 'image-link-sorter',
 });
 
 const EXPLICIT_SKILL_META = Object.freeze({
@@ -26,6 +29,18 @@ const EXPLICIT_SKILL_META = Object.freeze({
   'pstack-guide': {
     title: 'pstack 工作流新手教程',
     fallbackSubtitle: 'AI 编程工作流与多技能协作实战指南。',
+  },
+  'panel-router': {
+    title: '视觉面板总控路由（全套视觉风格选择与调度）',
+    fallbackSubtitle: '按场景自动推荐、筛选与调度对应的视觉面板技能，不混杂风格审美。',
+  },
+  'chrome-publish': {
+    title: 'Chrome 商店一键发布与审核预检（chrome-publish）',
+    fallbackSubtitle: '命令行自动打包、自检权限与隐私清单，上传前预警审核风险。',
+  },
+  'image-link-sorter': {
+    title: '图片与链接色彩排序工具（image-link-sorter）',
+    fallbackSubtitle: '按色相、亮度、饱和度、明度或渐变顺序批量整理本地图片与图片链接。',
   },
 });
 
@@ -114,18 +129,25 @@ export function scrubBrandText(rawText) {
     .replace(/~\/Desktop\/xxd\//gi, '~/Desktop/skills/')
     .replace(/~\/\.config\/xxd-notify\//gi, '~/.config/bark-notify/')
     .replace(/\bxxd_notify\.py\b/gi, 'bark_notify.py')
+    .replace(/\bxxd-panel-all\b/gi, 'panel-router')
+    .replace(/\bxxd-panel-NNN\b/gi, 'panel-NNN')
     .replace(/\bxxd-panel-(\d+)\b/gi, 'panel-$1')
     .replace(/\bxxd-shop-(\d+)\b/gi, 'shop-$1')
     .replace(/\bXXD\s+Panel\s+(\d+)\b/gi, '视觉面板 $1')
+    .replace(/\bXXD\s+Panel\b/gi, '视觉面板')
     .replace(/\bXXD\s+Shop\s+(\d+)\b/gi, '电商视觉 $1')
+    .replace(/\bXXD\s+Shop\b/gi, '电商视觉')
     .replace(/\bxxd-notify\b/gi, 'bark-notify')
     .replace(/\bxxd-pstack\b/gi, 'pstack-guide')
     .replace(/\bxxd-ui-kit\b/gi, 'ui-kit')
     .replace(/\bxxd-strip-ai-meta\b/gi, 'strip-ai-meta')
+    .replace(/\bxxd-chrome-publish\b/gi, 'chrome-publish')
+    .replace(/\bxxd-image-link-sorter\b/gi, 'image-link-sorter')
     .replace(/\bxiaoxiaodong-vps\b/gi, 'vps-deploy-guide')
     .replace(/\bxxd-([a-z0-9][a-z0-9-]*)\b/gi, '$1')
     .replace(/\bxxd_/gi, 'theme_')
     .replace(/XXD\s+Color\s+Schemes\s+for\s+Rime/gi, 'Rime 输入法配色方案')
+    .replace(/XXD\s*图片链接色彩排序/gi, '图片链接色彩排序')
     .replace(/小小东\s*UI\s*Kit/gi, 'UI Kit 界面设计组件库')
     .replace(/小小东\s*VPS/gi, 'VPS 部署指南')
     .replace(/经?小小东\s*AI\s*商业授权[（(][^）)]*[）)]?/gi, '')

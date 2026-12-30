@@ -41,7 +41,7 @@ const PANEL_SAMPLE_CANDIDATES = [
   { sampleId: '04', file: 'sample-04.png', ext: 'png' },
 ];
 
-const COLOR_REPO_NAME = 'zhongguo-traditional-colors';
+const COLOR_REPO_NAME = 'world-traditional-colors';
 const COLOR_SKILLS = [
   { slug: 'xxd-content-series', category: '内容创作', zhTitle: '中国传统色｜内容系列配色', sortOrder: 1 },
   { slug: 'xxd-ui-token', category: '配色设计', zhTitle: '中国传统色｜UI Design Token', sortOrder: 2 },
@@ -56,6 +56,7 @@ const COLOR_SKILLS = [
 ];
 
 const FEATURED_REPOS = [
+  { name: 'xxd-panel-all', category: '视觉面板', sortOrder: 15 },
   { name: '350-layout-compositions', category: '构图与版式', sortOrder: 16 },
   { name: 'xiaoxiaodong-vps', category: '效率工具', sortOrder: 17 },
   { name: 'xxd-notify', category: '效率工具', sortOrder: 18 },
@@ -67,6 +68,8 @@ const FEATURED_REPOS = [
   { name: 'xxd-ui-kit', category: '配色设计', sortOrder: 24 },
   { name: 'rime-color-scheme', category: '配色设计', sortOrder: 25 },
   { name: 'claude_skill_vibe-writing', category: '内容创作', sortOrder: 26 },
+  { name: 'xxd-chrome-publish', category: '效率工具', sortOrder: 27 },
+  { name: 'xxd-image-link-sorter', category: '视觉设计', sortOrder: 28 },
 ];
 
 const VISUAL_CATEGORY_RULES = [
@@ -109,6 +112,8 @@ function parseArgs(argv) {
     out: path.resolve('xxd-github-bundle'),
     concurrency: DEFAULT_CONCURRENCY,
     skipMedia: false,
+    skipLayouts: false,
+    panelMin: 1,
     limit: null,
     refreshRepos: false,
     noCache: false,
@@ -134,6 +139,14 @@ function parseArgs(argv) {
       const n = Number(token.slice('--concurrency='.length));
       if (!Number.isFinite(n) || n < 1) throw new Error('Invalid value for --concurrency');
       args.concurrency = Math.min(24, Math.max(1, Math.floor(n)));
+    } else if (token === '--panel-min') {
+      const n = Number(argv[++i]);
+      if (!Number.isFinite(n) || n < 1) throw new Error('Invalid value for --panel-min');
+      args.panelMin = Math.floor(n);
+    } else if (token.startsWith('--panel-min=')) {
+      const n = Number(token.slice('--panel-min='.length));
+      if (!Number.isFinite(n) || n < 1) throw new Error('Invalid value for --panel-min');
+      args.panelMin = Math.floor(n);
     } else if (token === '--limit' || token === '-l') {
       const n = Number(argv[++i]);
       if (!Number.isFinite(n) || n < 1) throw new Error('Invalid value for --limit');
@@ -144,6 +157,8 @@ function parseArgs(argv) {
       args.limit = Math.floor(n);
     } else if (token === '--skip-media') {
       args.skipMedia = true;
+    } else if (token === '--skip-layouts') {
+      args.skipLayouts = true;
     } else if (token === '--refresh-repos') {
       args.refreshRepos = true;
     } else if (token === '--no-cache') {
@@ -647,7 +662,7 @@ async function runPool(items, concurrency, worker) {
 
 function buildSyntheticRepoList() {
   const repos = [];
-  for (let i = 1; i <= 365; i++) {
+  for (let i = 1; i <= 514; i++) {
     repos.push({
       name: `xxd-panel-${String(i).padStart(3, '0')}`,
       description: '',
@@ -1243,6 +1258,7 @@ async function main() {
   // Group A: xxd-panel-* sorted naturally
   let panelRepos = repos
     .filter((r) => /^xxd-panel-\d+$/i.test(r.name))
+    .filter((r) => Number(r.name.match(/\d+/)[0]) >= args.panelMin)
     .sort((a, b) => Number(a.name.match(/\d+/)[0]) - Number(b.name.match(/\d+/)[0]));
   panelRepos = applyLimit(panelRepos);
 
@@ -1337,15 +1353,17 @@ async function main() {
   }
 
   // Group E: 350-layout-compositions visual composition prompts + JPG thumbnails
-  const layoutRepo = repoMap.get(LAYOUT_REPO_NAME) || { name: LAYOUT_REPO_NAME, default_branch: 'main', stargazers_count: 0 };
   let layoutPrompts = [];
-  try {
-    const layoutRes = await processLayoutCompositions(layoutRepo, ctx);
-    layoutPrompts = layoutRes.prompts;
-    prompts.push(...layoutPrompts);
-    errors.push(...layoutRes.errors);
-  } catch (err) {
-    errors.push({ group: 'E', id: LAYOUT_REPO_NAME, error: err.message });
+  if (!args.skipLayouts) {
+    const layoutRepo = repoMap.get(LAYOUT_REPO_NAME) || { name: LAYOUT_REPO_NAME, default_branch: 'main', stargazers_count: 0 };
+    try {
+      const layoutRes = await processLayoutCompositions(layoutRepo, ctx);
+      layoutPrompts = layoutRes.prompts;
+      prompts.push(...layoutPrompts);
+      errors.push(...layoutRes.errors);
+    } catch (err) {
+      errors.push({ group: 'E', id: LAYOUT_REPO_NAME, error: err.message });
+    }
   }
 
   const cleanSkills = skills
